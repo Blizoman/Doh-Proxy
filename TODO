@@ -1,0 +1,4 @@
+# Makefile - name of project check
+# Makefile - needed arguments while running MF
+# parser.c/.h - needed args while running DNS app
+# read all RFC files after parser coding is finished but before logic coding of project
