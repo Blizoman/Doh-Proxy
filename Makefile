@@ -39,7 +39,7 @@ sync:
 run-vm:
 	nix run --refresh "git+https://git.fit.vutbr.cz/NESFIT/dev-envs.git#run-vm-qemu" -- --no-build --no-reset
 
-refresh:
+reset:
 	nix run --refresh "git+https://git.fit.vutbr.cz/NESFIT/dev-envs.git#run-vm-qemu" -- --reset
 
 ssh:
