@@ -13,7 +13,7 @@ typedef struct {
     char **zone_files;               // -z TODO:
     size_t zone_count;               // counter (every++ realloc zone_files)
     char **blocklists;               // -b TODO:
-    size_t blocklists_count;         // same as zone_count 
+    size_t block_count;              // same as zone_count 
 } Config;
 
 #endif
