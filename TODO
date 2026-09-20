@@ -1,4 +1,13 @@
 
 # parser.c/.h - needed args while running DNS app
-# read all RFC files after parser coding is finished but before logic coding of project
+# read all RFC files after parser coding is finished but before logic 
+# coding of project
 
+# -a address -> dc
+# -w TIMEOUT (def 3s) TODO: from 1 to 3600s
+# -p up to 2^16 = 65536 TODO: iba od 1po2^16
+# -u TODO: osetrit iba https:// alebo http://
+
+# A repeated single-valued option, a value out of range,
+#  or a -u that is not an http(s) URL MUST exit non-zero (EX_USAGE 64) 
+# with a message on stderr. -h / --help wins over all validation.
