@@ -5,10 +5,10 @@
 #include <stdbool.h>
 
 typedef struct {
-    char *url;                       // -u TODO: osetrit iba https:// alebo http://
-    int port;                        // -p up to 2^16 = 65536 TODO: iba od 1po2^16
-    char *address;                   // -a address -> TODO: check by inet_pton()
-    int timeout;                     // -w TIMEOUT (def 3s) TODO: from 1 to 3600s
+    char *url;                       // -u 
+    int port;                        // -p up to 2^16 = 65536, (def 53) 
+    char *address;                   // -a address
+    int timeout;                     // -w TIMEOUT (def 3s) 
     bool insecure;                   // --insecure 
     char **zone_files;               // -z TODO:
     size_t zone_count;               // counter (every++ realloc zone_files)

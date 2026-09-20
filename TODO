@@ -11,3 +11,5 @@
 # A repeated single-valued option, a value out of range,
 #  or a -u that is not an http(s) URL MUST exit non-zero (EX_USAGE 64) 
 # with a message on stderr. -h / --help wins over all validation.
+
+#TODO: spravit globals.h pre globalne importy a premenne
