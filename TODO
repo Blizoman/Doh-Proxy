@@ -12,4 +12,9 @@
 #  or a -u that is not an http(s) URL MUST exit non-zero (EX_USAGE 64) 
 # with a message on stderr. -h / --help wins over all validation.
 
-#TODO: spravit globals.h pre globalne importy a premenne
+#TODO: 
+
+#spravit globals.h pre globalne importy a premenne
+# struct pre ukaldanie z trie 
+# blocklist + zonelist funkcie na naplnenie struktur
+# blocklist + zonelist funkcie na parsovanie jednotlivych .txt 
