@@ -26,5 +26,4 @@ TrieNode* searchNode(TrieNode *root, char **labels, size_t label_count);
 
 void freeNode(TrieNode *node);
 
-
 #endif TRIE_H

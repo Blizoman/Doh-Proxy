@@ -1,0 +1,41 @@
+#include "blocklist.h"
+
+void load_blocklist(TrieNode *root, char *filepath) {
+    FILE* fptr = fopen(filepath, "r");
+    if (fptr == NULL) {
+        fprintf(stderr, "Error: Cannot open file %s !\n", filepath);
+        exit(EX_NOINPUT);
+    }
+
+    char line[512];
+
+    while (fgets(line, sizeof(line), fptr) != NULL) {
+
+        line[strcspn(line, "\n\r")] = '\0'; // remove \n\r from line
+
+
+        char *labels[128];
+        size_t count = 0;
+
+        char *token = strtok(line, ".");
+        while (token != NULL && count < 128) {
+            labels[count++] = token;
+            token = strtok(NULL, ".");
+        }
+
+        for (size_t idx = 0; idx < count / 2; idx++) {
+            char *temp = labels[idx];
+            labels[idx] = labels[count - 1 - idx];
+            labels[count - 1 - idx] = temp;
+        }
+
+        TrieNode *inserted_node = insertNode(root, labels, count);
+        if (inserted_node != NULL) {
+            inserted_node->is_blocked = true;
+        }
+    }
+
+    fclose(fptr);
+
+
+}
