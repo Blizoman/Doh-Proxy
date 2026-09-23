@@ -84,5 +84,32 @@ TrieNode* insertNode(TrieNode *root, char **labels, size_t label_count) {
 }
 
 TrieNode* searchNode(TrieNode *root, char **labels, size_t label_count) {
-    
+    TrieNode* current = root;
+
+    for (size_t i = 0; i < label_count; i++) {
+        bool found;
+        size_t index = find_child_index(current, labels[i], &found);
+
+        if (! found) {
+            return NULL;
+        }
+        
+        current = current->children[index];
+    }
+
+    return current;
+}
+
+void freeNode(TrieNode *node) {
+    if (node != NULL) {
+        for (size_t idx = 0; idx < node->count; idx++) {
+            freeNode(node->children[idx]);
+        }
+
+        free(node->children);
+        free(node->label);
+        //TODO: zone data free
+
+        free(node);
+    }
 }
