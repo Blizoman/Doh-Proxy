@@ -43,7 +43,7 @@ valgrind: $(EXECUTABLE)
 	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -h
 
 clean:
-	rm -f $(EXECUTABLE) src/*.o
+	rm -f $(EXECUTABLE) $(OBJECTS)
 
 sync:
 	ssh -p $(VM_PORT) $(SSH_OPTS) $(VM_USER)@$(VM_HOST) "mkdir -p $(VM_DEST)"
