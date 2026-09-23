@@ -9,22 +9,37 @@ TrieNode* createNode() {
     return node;
 }
 
-int find_child_index(TrieNode *node, char *label_to_find) {
-    for (size_t idx = 0; idx < node->count; idx++) {
-        if (strcmp(node->children[idx]->label, label_to_find) == 0){
-            return idx;
+size_t find_child_index(TrieNode *node, char *label_to_find, bool *found) {
+
+    size_t start = 0;
+    size_t end = node->count;
+
+    while (start < end) {
+        size_t middle = start + (end - start) / 2;
+        if (strcmp(label_to_find, node->children[middle]->label) == 0) {
+            *found = true;
+            return middle;
+        }
+
+        if (strcmp(label_to_find, node->children[middle]->label) < 0) {
+            end = middle;
+        }
+        else {
+            start = middle + 1;
         }
     }
-    return -1;
+    *found = false;
+    return start;
 }
 
 TrieNode* insertNode(TrieNode *root, char **labels, size_t label_count) {
     TrieNode* current = root;
 
     for (size_t i = 0; i < label_count; i++) {
-        int index = find_child_index(current, labels[i]);
+        bool found;
+        size_t index = find_child_index(current, labels[i], &found);
 
-        if (index != -1) {
+        if (found) {
             current = current->children[index];
         }
         else {
@@ -44,9 +59,20 @@ TrieNode* insertNode(TrieNode *root, char **labels, size_t label_count) {
 
                 current->children = tmp;
             }
+
             TrieNode* new_node = createNode();
             new_node->label = strdup(labels[i]);
-            current->children[current->count] = new_node; //TODO: zoradit 
+
+            if (new_node->label == NULL) {
+                fprintf(stderr, "Error: Allocation failed!\n");
+                exit(EX_OSERR);
+            }
+
+            for (size_t j = current->count; j > index; j--) {
+                current->children[j] = current->children[j - 1];
+            }
+
+            current->children[index] = new_node;
             current->count++;
 
             current = new_node;
@@ -55,4 +81,8 @@ TrieNode* insertNode(TrieNode *root, char **labels, size_t label_count) {
     }
 
     return current;
+}
+
+TrieNode* searchNode(TrieNode *root, char **labels, size_t label_count) {
+    
 }

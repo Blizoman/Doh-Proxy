@@ -18,9 +18,11 @@ typedef struct TrieNode {
 
 TrieNode* createNode();
 
-int find_child_index(TrieNode *node, char *label_to_find);
+size_t find_child_index(TrieNode *node, char *label_to_find, bool *found);
 
 TrieNode* insertNode(TrieNode *root, char **labels, size_t label_count);
+
+TrieNode* searchNode(TrieNode *root, char **labels, size_t label_count);
 
 
 #endif TRIE_H
