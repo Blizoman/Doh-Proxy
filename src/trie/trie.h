@@ -7,10 +7,15 @@
 #include <sysexits.h>
 #include <string.h>
 
+typedef struct ZoneData {
+    int ttl;
+    char *ip;
+} ZoneData;
+
 typedef struct TrieNode {
     char *label;        // One single element of of domain
     bool is_blocked;    
-    struct ZoneData *zone_data; // ptr for filled struct (TTL, ip,...)
+    ZoneData *zone_data; // ptr for filled struct (TTL, ip,...)
     struct TrieNode **children; // lower level of nodes
     size_t count;       // actual number of children
     size_t capacity;    // actual capacity of list

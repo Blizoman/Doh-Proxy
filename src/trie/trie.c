@@ -108,7 +108,10 @@ void freeNode(TrieNode *node) {
 
         free(node->children);
         free(node->label);
-        //TODO: zone data free
+        if (node->zone_data != NULL) {
+            free(node->zone_data->ip);
+            free(node->zone_data);
+        }
 
         free(node);
     }
