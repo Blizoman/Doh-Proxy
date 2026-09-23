@@ -1,6 +1,2 @@
 #TODO: 
-
-#spravit globals.h pre globalne importy a premenne
-
-# blocklist + zonelist funkcie na naplnenie struktur
-# blocklist + zonelist funkcie na parsovanie jednotlivych .txt 
+#spravit common.h pre globalne importy a premenne

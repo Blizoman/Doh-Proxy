@@ -11,21 +11,23 @@ int main(int argc, char *argv[]) {
     Config config = parser(argc, argv);
     validator(config);
 
-    // !#2#! - Create Tree
-    TrieNode *root = createNode();
+    // !#2#! - Create Trees
+    TrieNode *block_root = createNode();
+    TrieNode *zone_root = createNode();
 
     // !#3#! - Load files
     for (size_t idx = 0; idx < config.block_count; idx++) {
-        load_blocklist(root, config.blocklists[idx]);
+        load_blocklist(block_root, config.blocklists[idx]);
     }
 
     for (size_t idx = 0; idx < config.zone_count; idx++) {
-        load_zonelist(root, config.zone_files[idx]);
+        load_zonelist(zone_root, config.zone_files[idx]);
     }
 
     // !#4#! - NETeeeeem
 
-    freeNode(root);
+    freeNode(block_root);
+    freeNode(zone_root);
     free(config.zone_files);
     free(config.blocklists);
 
