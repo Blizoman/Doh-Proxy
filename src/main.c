@@ -25,11 +25,9 @@ int main(int argc, char *argv[]) {
 
     // !#4#! - NETeeeeem
 
-    printf("Load success!\n");
-
     freeNode(root);
     free(config.zone_files);
     free(config.blocklists);
-    
+
     return 0;
 }
