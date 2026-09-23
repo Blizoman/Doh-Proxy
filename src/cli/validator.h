@@ -4,6 +4,7 @@
 #include <arpa/inet.h>
 #include <string.h>
 #include <sysexits.h>
+#include <stdlib.h>
 
 #include "config.h"
 

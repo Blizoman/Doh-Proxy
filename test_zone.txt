@@ -1,0 +1,2 @@
+router.home.lan 3600 192.168.1.1
+nas.home.lan 7200 192.168.1.20

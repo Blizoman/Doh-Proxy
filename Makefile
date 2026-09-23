@@ -2,7 +2,7 @@
 ###- @auth.: Andrej Bliznak (xblizna00)
 ###---###---###---###---###---###---###
 CC = gcc
-CFLAGS = -std=c17 -Wall -Wextra -Werror 
+CFLAGS = -std=c17 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror 
 LDFLAGS = -lcurl -lssl -lcrypto  
 INCLUDES = -Isrc -Isrc/cli -Isrc/trie -Isrc/parsers -Isrc/net
 
@@ -31,7 +31,7 @@ $(EXECUTABLE): $(OBJECTS)
 	chmod +x $(EXECUTABLE)
 
 %.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
 NixDevShellName:
 	@echo "c"
@@ -40,7 +40,7 @@ NixDevShellName:
 ## TODO
 
 valgrind: $(EXECUTABLE)
-	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -h
+	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -u https://1.1.1.1/dns-query -b test_block.txt -z test_zone.txt
 
 clean:
 	rm -f $(EXECUTABLE) $(OBJECTS)

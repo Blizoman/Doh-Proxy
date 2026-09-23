@@ -10,4 +10,4 @@
 
 void load_blocklist(TrieNode *root, char *filepath);
 
-#endif BLOCKLIST_H
+#endif

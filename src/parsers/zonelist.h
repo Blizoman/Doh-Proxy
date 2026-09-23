@@ -10,4 +10,4 @@
 
 void load_zonelist(TrieNode *root, char *filepath);
 
-#endif ZONELIST_H
+#endif
