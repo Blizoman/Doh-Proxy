@@ -4,12 +4,13 @@
 CC = gcc
 CFLAGS = -std=c17 -Wall -Wextra -Werror 
 LDFLAGS = -lcurl -lssl -lcrypto  
+INCLUDES = -Isrc -Isrc/cli -Isrc/trie -Isrc/parsers -Isrc/net
 
 ###---###---###---###---###---###---###
 EXECUTABLE = isa-dnsproxy
 
 ###---###---###---###---###---###---###
-SOURCES = $(wildcard src/*.c)
+SOURCES = $(wildcard src/*.c src/cli/*.c src/trie/*.c src/parsers/*.c src/net/*.c)
 OBJECTS = $(SOURCES:.c=.o)
 
 ###---###---###---###---###---###---###
@@ -29,7 +30,7 @@ $(EXECUTABLE): $(OBJECTS)
 	$(CC) $(CFLAGS) $(OBJECTS) -o $(EXECUTABLE) $(LDFLAGS)
 	chmod +x $(EXECUTABLE)
 
-src/%.o: src/%.c
+%.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 NixDevShellName:
