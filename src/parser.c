@@ -30,6 +30,7 @@ Config parser(int argc, char *argv[]) {
     bool a_seen = false;
     bool w_seen = false;
     bool i_seen = false;
+    void *temp = NULL;
     //=====================================================
     //====================ARGS SELECTOR====================
     //=====================================================
@@ -75,21 +76,23 @@ Config parser(int argc, char *argv[]) {
 
         case 'z':
             config.zone_count++;
-            config.zone_files = realloc(config.zone_files, config.zone_count * sizeof(char*));
-            if (config.zone_files == NULL) {
+            temp = realloc(config.zone_files, config.zone_count * sizeof(char*));
+            if (temp == NULL) {
                 fprintf(stderr, "Error: Memory allocation failed!\n");
                 exit(EX_OSERR);
             }
+            config.zone_files = temp;
             config.zone_files[config.zone_count - 1] = optarg;
             break;
 
         case 'b':
             config.block_count++;
-            config.blocklists = realloc(config.blocklists, config.block_count * sizeof(char*));
-            if (config.blocklists == NULL) {
+            temp = realloc(config.blocklists, config.block_count * sizeof(char*));
+            if (temp == NULL) {
                 fprintf(stderr, "Error: Memory allocation failed!\n");
                 exit(EX_OSERR);
             }
+            config.blocklists = temp;
             config.blocklists[config.block_count - 1] = optarg;
             break;
 
