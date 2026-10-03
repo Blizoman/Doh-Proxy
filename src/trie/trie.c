@@ -133,7 +133,7 @@ void freeNode(TrieNode *node) {
             for (size_t idx = 0; idx < node->zone_data->aaaa.count; idx++) {
                 free(node->zone_data->aaaa.names[idx]);
             }
-            free(node->zone_data->a.names);
+            free(node->zone_data->aaaa.names);
 
             // CNAME
             if (node->zone_data->cname != NULL){

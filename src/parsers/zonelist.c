@@ -7,36 +7,48 @@ void load_zonelist(TrieNode *root, char *filepath) {
         exit(EX_NOINPUT);
     }
 
-    char line[512];
+    char *current_origin = NULL;
+    char *default_ttl = NULL;
+    char *line = NULL;
+    size_t line_num = 0;
+    size_t size = 0;
 
-    while (fgets(line, sizeof(line), fptr) != NULL) {
+    while(getline(&line, &size,  fptr) != NULL) {
+        line_num++;
+        // remove \n\r from line
+        line[strcspn(line, "\n\r")] = '\0'; 
 
-        line[strcspn(line, "\n\r")] = '\0'; // remove \n\r from line
-
-        char *domain_str = strtok(line, " ");
-        char *ttl = strtok(NULL, " ");
-        char *ip = strtok(NULL, " ");
-
-        char *labels[128];
-        size_t count = 0;
-
-        char *token = strtok(domain_str, ".");
-        while (token != NULL && count < 128) {
-            labels[count++] = token;
-            token = strtok(NULL, ".");
+        // Remove all following ';' sign
+        char *errase = strchr(line, ';'); 
+        if (errase != NULL) {
+            *errase = '\0';
         }
 
-        for (size_t idx = 0; idx < count / 2; idx++) {
-            char *temp = labels[idx];
-            labels[idx] = labels[count - 1 - idx];
-            labels[count - 1 - idx] = temp;
+        // Empty line jumps to next line
+        if (line == NULL) {
+            continue;
         }
 
-        TrieNode *inserted_node = insertNode(root, labels, count);
-        if (inserted_node != NULL) {
-            inserted_node->is_blocked = true;
+        // Tokenize by \t 
+        char *token = strtok(line, " \t");
+
+        if (token == NULL) {
+            continue;
         }
-    }
+
+        // First must be $ORIGIN
+        if (strcmp("$ORIGIN", token) == 0) { 
+            if (current_origin != NULL /* && No record*/) {
+                //error 
+            }
+            current_origin = token;
+        }
+        else if (strcmp("$TTL", token) == 0) { 
+            default_ttl = token;
+        }
+        else{
+            
+        }
 
     fclose(fptr);
 
