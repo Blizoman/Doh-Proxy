@@ -7,6 +7,14 @@
 
 int main(int argc, char *argv[]) {
 
+    // !#Help Message Control#! 
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+            help_message();
+            exit(0);
+        }
+    }
+
     // !#1#! - Gather CLI options
     Config config = parser(argc, argv);
     validator(config);

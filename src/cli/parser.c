@@ -34,8 +34,7 @@ Config parser(int argc, char *argv[]) {
     //=====================================================
     //====================ARGS SELECTOR====================
     //=====================================================
-    while ((opt = getopt_long(argc, argv, "u:p:a:z:b:w:hi", long_options,
-                                &option_index)) != -1) {
+    while ((opt = getopt_long(argc, argv, "u:p:a:z:b:w:hi", long_options, &option_index)) != -1) {
         switch (opt) {
 
         case 'u':
@@ -113,9 +112,15 @@ Config parser(int argc, char *argv[]) {
             fprintf(stderr, "Error: Unknown flag!\n");
             exit(EX_USAGE);
         default:
-            fprintf(stderr, "Error: Unknown flag!\n");
+            fprintf(stderr, "Error: Missing flag!\n");
             exit(EX_USAGE);
         }
+    }
+
+    // Garbage in CLI
+    if (optind < argc) {
+        fprintf(stderr, "Error: Unexpected argument '%s'!\n", argv[optind]);
+        exit(EX_USAGE);
     }
 
     return config;
