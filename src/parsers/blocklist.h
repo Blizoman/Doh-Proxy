@@ -6,12 +6,13 @@
 #include <stdlib.h>
 #include <sysexits.h>
 #include <string.h>
+#include <ctype.h>
 
 #include "trie.h"
 
 void load_blocklist(TrieNode *root, char *filepath);
 
-size_t split_domain(char *domain, char *labels[], size_t max_labels);
+static size_t split_domain(char *domain, char *labels[], size_t max_labels);
 
 static bool is_ipv6(char *token);
 
