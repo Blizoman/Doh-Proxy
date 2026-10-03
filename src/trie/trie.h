@@ -6,10 +6,50 @@
 #include <stdlib.h>
 #include <sysexits.h>
 #include <string.h>
+#include <stdint.h>
 
-typedef struct ZoneData {
-    int ttl;
-    char *ip;
+// uint32_t for the size of 0..4294967295
+typedef struct {
+    char *mname; 
+    char *rname;
+    uint32_t serial;
+    uint32_t refresh;
+    uint32_t  retry;
+    uint32_t  expire;
+    uint32_t  minimum;
+    uint32_t ttl;
+} SOARecord;
+
+typedef struct {
+    char **names;
+    size_t count;
+    uint32_t ttl;
+} NameRecords;
+
+typedef struct {
+    char *name;
+    uint32_t ttl;
+} CNAMERecord;
+
+typedef struct {
+    uint16_t preference;
+    char *exchange;
+} MXRecord;
+
+typedef struct {
+    bool is_apex;
+    //** SOA   **//
+    SOARecord *soa;
+    //** A | AAAA | NS **//
+    NameRecords ns;
+    NameRecords a;
+    NameRecords aaaa;
+    //** CNAME **//
+    CNAMERecord *cname;
+    //**  MX   **//
+    MXRecord *mx;
+    size_t mx_count;
+    uint32_t mx_ttl;
 } ZoneData;
 
 typedef struct TrieNode {

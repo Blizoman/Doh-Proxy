@@ -109,7 +109,44 @@ void freeNode(TrieNode *node) {
         free(node->children);
         free(node->label);
         if (node->zone_data != NULL) {
-            free(node->zone_data->ip);
+            
+            // SOA
+            if (node->zone_data->soa != NULL) {
+                free(node->zone_data->soa->mname);
+                free(node->zone_data->soa->rname);
+                free(node->zone_data->soa);
+            }
+
+            // NS
+            for (size_t idx = 0; idx < node->zone_data->ns.count; idx++) {
+                free(node->zone_data->ns.names[idx]);
+            }
+            free(node->zone_data->ns.names);
+
+            // A
+            for (size_t idx = 0; idx < node->zone_data->a.count; idx++) {
+                free(node->zone_data->a.names[idx]);
+            }
+            free(node->zone_data->a.names);
+
+            // AAAA
+            for (size_t idx = 0; idx < node->zone_data->aaaa.count; idx++) {
+                free(node->zone_data->aaaa.names[idx]);
+            }
+            free(node->zone_data->a.names);
+
+            // CNAME
+            if (node->zone_data->cname != NULL){
+                free(node->zone_data->cname->name);
+                free(node->zone_data->cname);
+            }
+
+            // MX
+            for (size_t idx = 0; idx < node->zone_data->mx_count; idx++) {
+                free(node->zone_data->mx[idx].exchange);
+            }
+            free(node->zone_data->mx);
+
             free(node->zone_data);
         }
 
