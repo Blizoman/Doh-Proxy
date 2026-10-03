@@ -34,15 +34,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
 
         TrieNode *inserted_node = insertNode(root, labels, count);
         if (inserted_node != NULL) {
-            ZoneData *zone_data = calloc(1, sizeof(ZoneData));
-            if (zone_data == NULL) {
-                fprintf(stderr, "Error: Allocation failed!\n");
-                exit(EX_OSERR);
-            }
-
-            zone_data->ttl = atoi(ttl);
-            zone_data->ip = strdup(ip);
-            inserted_node->zone_data = zone_data;
+            inserted_node->is_blocked = true;
         }
     }
 
