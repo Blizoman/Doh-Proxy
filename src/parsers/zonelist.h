@@ -18,4 +18,8 @@ void load_zonelist(TrieNode *root, char *filepath);
 
 uint32_t converter(char *useme, char *filepath, size_t line_num, unsigned long max_value);
 
+char *resolve_name(char *name, char *origin);
+
+bool is_name_in_zone(char **name_labels, size_t name_count, char **origin_labels, size_t origin_count);
+
 #endif
