@@ -5,9 +5,17 @@
 #include <stdlib.h>
 #include <sysexits.h>
 #include <string.h>
+#include <strings.h>
+#include <ctype.h.h>
+
 
 #include "trie.h"
+#include "helpers.h"
+
+#define MAX_TTL 2147483647
 
 void load_zonelist(TrieNode *root, char *filepath);
+
+
 
 #endif

@@ -9,21 +9,14 @@
 #include <ctype.h>
 
 #include "trie.h"
+#include "helpers.h"
 
 void load_blocklist(TrieNode *root, char *filepath);
 
-static size_t split_domain(char *domain, char *labels[], size_t max_labels);
+bool is_ipv6(char *token);
 
-static bool is_ipv6(char *token);
+bool is_ipv4(char *token);
 
-static bool is_ipv4(char *token);
-
-static bool is_local_hostname(char *token);
-
-static bool is_token_valid(char *token);
-
-static void to_lowercase(char *token);
-
-static void fail(char *filepath, size_t line_num, char *msg);
+bool is_local_hostname(char *token);
 
 #endif
