@@ -89,10 +89,11 @@ void load_zonelist(TrieNode *root, char *filepath) {
             // (before contained uint32 but aftercheck fo overflow was need so
             // I changed the value type into ULONG)
             unsigned long value = strtoul(token, NULL, 10);
-            if (value > MAX_TTL) {
+            if (value > MAX_SINT) {
                 fail(filepath, line_num, "TTL out of range!");
             }
 
+            // Cast recast into uint32
             default_ttl = (uint32_t)value;
             has_default_ttl = true;
         }
@@ -136,6 +137,64 @@ void load_zonelist(TrieNode *root, char *filepath) {
             if (type_token == NULL) {
                 fail(filepath, line_num, "Line does not match record form !");
             }
+
+            if (strcasecmp(type_token, "SOA") == 0) {
+                char *mname = strtok(NULL, " \t");
+                char *rname = strtok(NULL, " \t");
+                char *serial = strtok(NULL, " \t");
+                char *refresh = strtok(NULL, " \t");
+                char *retry = strtok(NULL, " \t");
+                char *expire = strtok(NULL, " \t");
+                char *minimum = strtok(NULL, " \t");
+
+                if (mname == NULL || rname == NULL || serial == NULL ||
+                    refresh == NULL || retry == NULL || expire == NULL ||
+                    minimum == NULL) {
+                    fail(filepath, line_num, "Invalid SOA record!");
+                }
+
+                SOARecord *soa = malloc(sizeof(SOARecord));
+                if (soa == NULL) {
+                    // TODO: allocation failed
+                }
+
+                // Safe convertions
+                uint32_t serial_value = converter(serial, filepath, line_num, MAX_UINT);
+                uint32_t refresh_value = converter(refresh, filepath, line_num, MAX_UINT); 
+                uint32_t retry_value = converter(retry, filepath, line_num, MAX_UINT); 
+                uint32_t expire_value = converter(expire, filepath, line_num, MAX_UINT); 
+                uint32_t minimum_value = converter(minimum, filepath, line_num, MAX_SINT); 
+                
+                // Fill SOA record
+                soa->mname = resolve_name(mname,);
+                soa->rname = resolve_name(rname,);
+                soa->serial = serial_value;
+                soa->refresh = refresh_value;
+                soa->retry = retry_value;
+                soa->expire = expire_value;
+                soa->minimum = minimum_value;
+
+                //soa->ttl = effective_ttl;
+
+            }
+            else if (strcasecmp(type_token, "NS") == 0) {
+                // NS
+            }
+            else if (strcasecmp(type_token, "A") == 0) {
+                // A
+            }
+            else if (strcasecmp(type_token, "AAAA") == 0) {
+                // AAAA
+            }
+            else if (strcasecmp(type_token, "CNAME") == 0) {
+                // CNAME
+            }
+            else if (strcasecmp(type_token, "MX") == 0) {
+                // MX
+            }
+            else {
+                fail(filepath, line_num, "Unknown record type!");
+            }
         }
 
     }
@@ -148,3 +207,13 @@ void load_zonelist(TrieNode *root, char *filepath) {
 
 }
 
+uint32_t converter(char *useme, char *filepath, size_t line_num, unsigned long max_value) {
+    // Safe convertions
+    char *endptr;
+    unsigned long value = strtoul(useme, &endptr, 10);
+    if (*endptr != '\0' || value > max_value) {
+        fail(filepath, line_num, "Invalid SOA record!");
+    }
+
+    return (uint32_t)value;
+}
