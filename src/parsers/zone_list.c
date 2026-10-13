@@ -1,4 +1,4 @@
-#include "zonelist.h"
+#include "zone_list.h"
 
 void load_zonelist(TrieNode *root, char *filepath) {
     FILE* fptr = fopen(filepath, "r");
@@ -140,11 +140,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
 
                 to_lowercase(current_origin);
 
-                origin_count = split_domain(
-                    current_origin,
-                    origin_labels,
-                    128
-                );
+                origin_count = split_domain(current_origin, origin_labels, 128);
 
                 change_order(origin_count, origin_labels);
 

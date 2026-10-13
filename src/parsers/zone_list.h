@@ -1,5 +1,5 @@
-#ifndef ZONELIST_H
-#define ZONELIST_H
+#ifndef ZONE_LIST_H
+#define ZONE_LIST_H
 
 #include <stdio.h>
 #include <stdlib.h>
