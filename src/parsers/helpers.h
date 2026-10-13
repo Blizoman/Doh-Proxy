@@ -12,7 +12,7 @@
 
 void to_lowercase(char *str);
 
-void fail(char *filepath, size_t line_num, char *msg);
+void fail(const char *filepath, size_t line_num, char *msg);
 
 size_t split_domain(char *domain, char *labels[], size_t max_labels);
 

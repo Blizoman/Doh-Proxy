@@ -10,6 +10,7 @@
 
 #include "trie.h"
 #include "helpers.h"
+#include "zone_context.h"
 
 #define MAX_SINT 2147483647
 #define MAX_UINT 4294967295

@@ -1,30 +1,22 @@
 #include "zone_list.h"
 
 void load_zonelist(TrieNode *root, char *filepath) {
+    ZoneParseContext ctx = {0};
+    ctx.filepath = filepath;
+    ctx.root = root;
+
+
     FILE* fptr = fopen(filepath, "r");
     if (fptr == NULL) {
-        fprintf(stderr, "Error: Cannot open file %s !\n", filepath);
+        fprintf(stderr, "Error: Cannot open file %s !\n", ctx.filepath);
         exit(EX_CONFIG);
     }
 
-    char *origin_labels[128];
-    char *current_origin = NULL;
-    char *last_owner = NULL;
-    size_t origin_count = 0;
-
-    uint32_t default_ttl = 0;
-    bool has_default_ttl = false;
-
-    bool seen_record = false; // Origin allowed only before first record
-    bool seen_soa = false;    // only 1 SOA record allowed
-    bool origin_known = false;// Origin can be found trough owner of first record
-
     char *line = NULL;
-    size_t line_num = 0;
     size_t size = 0;
 
     while(getline(&line, &size,  fptr) != -1) {
-        line_num++;
+        ctx.line_num++;
         // remove \n\r from line
         line[strcspn(line, "\n\r")] = '\0'; 
 
@@ -45,44 +37,44 @@ void load_zonelist(TrieNode *root, char *filepath) {
 
         // First must be $ORIGIN
         if (strcmp("$ORIGIN", token) == 0) { 
-            if (seen_record) {
-                fail(filepath, line_num, "$ORIGIN after first record!");
+            if (ctx.seen_record) {
+                fail(ctx.filepath, ctx.line_num, "$ORIGIN after first record!");
             }
-            if (origin_known) {
-                fail(filepath, line_num, "$ORIGIN specified twice!");
+            if (ctx.origin_known) {
+                fail(ctx.filepath, ctx.line_num, "$ORIGIN specified twice!");
             }
             token = strtok(NULL, " \t");
             if (token == NULL) {
-                fail(filepath, line_num, "$ORIGIN missing value!");
+                fail(ctx.filepath, ctx.line_num, "$ORIGIN missing value!");
             }
             if (!has_trailing_dot(token)) {
-                fail(filepath, line_num, "$ORIGIN must be absolute!");
+                fail(ctx.filepath, ctx.line_num, "$ORIGIN must be absolute!");
             }
             if (!is_token_valid(token)) {
-                fail(filepath, line_num, "Invalid origin!");
+                fail(ctx.filepath, ctx.line_num, "Invalid origin!");
             }
             
             // Case IN-sensitive
             to_lowercase(token);
 
             // Token clone
-            current_origin = strdup(token);
+            ctx.current_origin = strdup(token);
 
             // strip by dots
-            origin_count = split_domain(token, origin_labels, 128);
+            ctx.origin_count = split_domain(token, ctx.origin_labels, 128);
 
             // Change order before trie insertion
-            change_order(origin_count, origin_labels);
+            change_order(ctx.origin_count, ctx.origin_labels);
 
-            origin_known = true;
+            ctx.origin_known = true;
         }
         else if (strcmp("$TTL", token) == 0) { 
             token = strtok(NULL, " \t");
             if (token == NULL) {
-                fail(filepath, line_num, "$TTL missing value!");
+                fail(filepath, ctx.line_num, "$TTL missing value!");
             }
             if (!is_ttl_format(token)) {
-                fail(filepath, line_num, "Invalid TTL!");
+                fail(filepath, ctx.line_num, "Invalid TTL!");
             }
 
             // Transform into num (unsigned long) and control its range
@@ -90,68 +82,68 @@ void load_zonelist(TrieNode *root, char *filepath) {
             // I changed the value type into ULONG)
             unsigned long value = strtoul(token, NULL, 10);
             if (value > MAX_SINT) {
-                fail(filepath, line_num, "TTL out of range!");
+                fail(filepath, ctx.line_num, "TTL out of range!");
             }
 
             // Cast recast into uint32
-            default_ttl = (uint32_t)value;
-            has_default_ttl = true;
+            ctx.default_ttl = (uint32_t)value;
+            ctx.has_default_ttl = true;
         }
         else{
-            bool is_first_record = !seen_record;
-            seen_record = true;
+            bool is_first_record = !ctx.seen_record;
+            ctx.seen_record = true;
 
             char *owner;
 
             if (has_owner_prefix){
                 owner = token;
 
-                free(last_owner);
-                last_owner = strdup(owner);
+                free(ctx.last_owner);
+                ctx.last_owner = strdup(owner);
                 token = strtok(NULL, " \t");
             }
             else {
-                if (last_owner == NULL) {
-                    fail(filepath, line_num, "First record without owner!");
+                if (ctx.last_owner == NULL) {
+                    fail(filepath, ctx.line_num, "First record without owner!");
                 }
-                owner = last_owner;
+                owner = ctx.last_owner;
             }
 
             bool implicit_origin = false;
 
-            if (!origin_known) {
+            if (!ctx.origin_known) {
                 if (!is_first_record) {
-                    fail(filepath, line_num, "Missing $ORIGIN!");
+                    fail(filepath, ctx.line_num, "Missing $ORIGIN!");
                 }
 
                 if (!has_trailing_dot(owner)) {
-                    fail(filepath, line_num,
+                    fail(filepath, ctx.line_num,
                         "First record without $ORIGIN must have absolute owner!");
                 }
 
                 if (!is_token_valid(owner)) {
-                    fail(filepath, line_num, "Invalid origin!");
+                    fail(filepath, ctx.line_num, "Invalid origin!");
                 }
 
-                current_origin = strdup(owner);
-                if (current_origin == NULL) {
-                    fail(filepath, line_num, "Memory allocation failed!");
+                ctx.current_origin = strdup(owner);
+                if (ctx.current_origin == NULL) {
+                    fail(filepath, ctx.line_num, "Memory allocation failed!");
                 }
 
-                to_lowercase(current_origin);
+                to_lowercase(ctx.current_origin);
 
-                origin_count = split_domain(current_origin, origin_labels, 128);
+                ctx.origin_count = split_domain(ctx.current_origin, ctx.origin_labels, 128);
 
-                change_order(origin_count, origin_labels);
+                change_order(ctx.origin_count, ctx.origin_labels);
 
-                origin_known = true;
+                ctx.origin_known = true;
                 implicit_origin = true;
             }
 
-            char *resolved_owner = resolve_name(owner, current_origin);
+            char *resolved_owner = resolve_name(owner, ctx.current_origin);
 
             if (resolved_owner == NULL) {
-                fail(filepath, line_num, "Cannot resolve owner!");
+                fail(filepath, ctx.line_num, "Cannot resolve owner!");
             }
 
             char *owner_labels[128];
@@ -160,9 +152,9 @@ void load_zonelist(TrieNode *root, char *filepath) {
 
             change_order(owner_count, owner_labels);
 
-            if (!is_name_in_zone(owner_labels, owner_count, origin_labels, origin_count)) {
+            if (!is_name_in_zone(owner_labels, owner_count, ctx.origin_labels, ctx.origin_count)) {
                 free(resolved_owner);
-                fail(filepath, line_num, "Owner is outside the zone!");
+                fail(filepath, ctx.line_num, "Owner is outside the zone!");
             }
 
             TrieNode *node = searchNode(root, owner_labels, owner_count);
@@ -172,7 +164,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
             }
 
             if (node == NULL) {
-                fail(filepath, line_num, "Cannot create owner node!");
+                fail(filepath, ctx.line_num, "Cannot create owner node!");
             }
 
             char *type_token = NULL;
@@ -194,20 +186,20 @@ void load_zonelist(TrieNode *root, char *filepath) {
             }
 
             if (type_token == NULL) {
-                fail(filepath, line_num, "Line does not match record form!");
+                fail(filepath, ctx.line_num, "Line does not match record form!");
             }
 
             if (implicit_origin && strcasecmp(type_token, "SOA") != 0) {
-                fail(filepath, line_num, "First record without $ORIGIN must be SOA!");
+                fail(filepath, ctx.line_num, "First record without $ORIGIN must be SOA!");
             }
 
             if (strcasecmp(type_token, "SOA") == 0) {
-                if (seen_soa) {
-                    fail(filepath, line_num, "More than one SOA record!");
+                if (ctx.seen_soa) {
+                    fail(filepath, ctx.line_num, "More than one SOA record!");
                 }
 
-                if (strcmp(resolved_owner, current_origin) != 0) {
-                    fail(filepath, line_num, "SOA owner is not the origin!");
+                if (strcmp(resolved_owner, ctx.current_origin) != 0) {
+                    fail(filepath, ctx.line_num, "SOA owner is not the origin!");
                 }
 
                 char *mname = strtok(NULL, " \t");
@@ -222,34 +214,34 @@ void load_zonelist(TrieNode *root, char *filepath) {
                 if (mname == NULL || rname == NULL || serial == NULL ||
                     refresh == NULL || retry == NULL || expire == NULL ||
                     minimum == NULL) {
-                    fail(filepath, line_num, "Invalid SOA record!");
+                    fail(filepath, ctx.line_num, "Invalid SOA record!");
                 }
                 
                 // Exactly 7 fields
                 if (strtok(NULL, " \t") != NULL) {
-                    fail(filepath, line_num, "Too many SOA fields!");
+                    fail(filepath, ctx.line_num, "Too many SOA fields!");
                 }
 
                 SOARecord *soa = malloc(sizeof(SOARecord));
                 if (soa == NULL) {
-                    fail(filepath, line_num, "Memory allocation failed!");
+                    fail(filepath, ctx.line_num, "Memory allocation failed!");
                 }
 
                 // Safe convertions
-                uint32_t serial_value = converter(serial, filepath, line_num, MAX_UINT);
-                uint32_t refresh_value = converter(refresh, filepath, line_num, MAX_UINT); 
-                uint32_t retry_value = converter(retry, filepath, line_num, MAX_UINT); 
-                uint32_t expire_value = converter(expire, filepath, line_num, MAX_UINT); 
-                uint32_t minimum_value = converter(minimum, filepath, line_num, MAX_SINT); 
+                uint32_t serial_value = converter(serial, filepath, ctx.line_num, MAX_UINT);
+                uint32_t refresh_value = converter(refresh, filepath, ctx.line_num, MAX_UINT); 
+                uint32_t retry_value = converter(retry, filepath, ctx.line_num, MAX_UINT); 
+                uint32_t expire_value = converter(expire, filepath, ctx.line_num, MAX_UINT); 
+                uint32_t minimum_value = converter(minimum, filepath, ctx.line_num, MAX_SINT); 
                 
                 // Fill SOA record
-                soa->mname = resolve_name(mname, current_origin);
-                soa->rname = resolve_name(rname, current_origin);
+                soa->mname = resolve_name(mname, ctx.current_origin);
+                soa->rname = resolve_name(rname, ctx.current_origin);
                 if (soa->mname == NULL || soa->rname == NULL) {
                     free(soa->mname);
                     free(soa->rname);
                     free(soa);
-                    fail(filepath, line_num, "Cannot resolve SOA name!");
+                    fail(filepath, ctx.line_num, "Cannot resolve SOA name!");
                 }
                 soa->serial = serial_value;
                 soa->refresh = refresh_value;
@@ -263,14 +255,14 @@ void load_zonelist(TrieNode *root, char *filepath) {
                     node->zone_data = calloc(1, sizeof(ZoneData));
 
                     if (node->zone_data == NULL) {
-                        fail(filepath, line_num, "Memory allocation failed!");
+                        fail(filepath, ctx.line_num, "Memory allocation failed!");
                     }
                 }
 
                 node->zone_data->soa = soa;
                 node->zone_data->is_apex = true;
 
-                seen_soa = true;
+                ctx.seen_soa = true;
 
             }
             else if (strcasecmp(type_token, "NS") == 0) {
@@ -289,7 +281,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
                 // MX
             }
             else {
-                fail(filepath, line_num, "Unknown record type!");
+                fail(filepath, ctx.line_num, "Unknown record type!");
             }
 
             free(resolved_owner);
@@ -297,12 +289,12 @@ void load_zonelist(TrieNode *root, char *filepath) {
 
     }
 
-    if (!seen_soa) {
-        fail(filepath, line_num, "Zone has no SOA record!");
+    if (!ctx.seen_soa) {
+        fail(filepath, ctx.line_num, "Zone has no SOA record!");
     }
 
-    free(last_owner);
-    free(current_origin);
+    free(ctx.last_owner);
+    free(ctx.current_origin);
     free(line);
     fclose(fptr);
 }

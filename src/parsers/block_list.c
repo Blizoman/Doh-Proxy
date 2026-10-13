@@ -1,4 +1,4 @@
-#include "blocklist.h"
+#include "block_list.h"
 
 void load_blocklist(TrieNode *root, char *filepath) {
     FILE* fptr = fopen(filepath, "r");

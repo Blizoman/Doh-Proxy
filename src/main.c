@@ -2,8 +2,8 @@
 #include "validator.h"
 #include "parser.h"
 #include "trie.h"
-#include "blocklist.h"
-#include "zonelist.h"
+#include "block_list.h"
+#include "zone_list.h"
 
 int main(int argc, char *argv[]) {
 

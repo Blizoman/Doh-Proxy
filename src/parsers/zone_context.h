@@ -20,9 +20,9 @@ typedef struct {
     size_t line_num;         // Current line number
 
     bool has_default_ttl; // If default ttl was set
-    bool seen_record;
-    bool seen_soa;
-    bool origin_known;
+    bool seen_record;     // Origin allowed only before first record
+    bool seen_soa;        // only 1 SOA record allowed
+    bool origin_known;    // Origin can be found trough owner of first record
 } ZoneParseContext;
 
 #endif

@@ -7,7 +7,7 @@ void to_lowercase(char *token) {
     }
 }
 
-void fail(char *filepath, size_t line_num, char *msg) {
+void fail(const char *filepath, size_t line_num, char *msg) {
     fprintf(stderr, "%s:%zu: %s\n", filepath, line_num, msg);
     exit(EX_CONFIG);
 }
