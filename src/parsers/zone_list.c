@@ -53,20 +53,8 @@ void load_zonelist(TrieNode *root, char *filepath) {
             if (!is_token_valid(token)) {
                 fail(ctx.filepath, ctx.line_num, "Invalid origin!");
             }
-            
-            // Case IN-sensitive
-            to_lowercase(token);
-
-            // Token clone
-            ctx.current_origin = strdup(token);
-
-            // strip by dots
-            ctx.origin_count = split_domain(token, ctx.origin_labels, 128);
-
-            // Change order before trie insertion
-            change_order(ctx.origin_count, ctx.origin_labels);
-
-            ctx.origin_known = true;
+            // setter
+            set_zone_origin(&ctx, token);
         }
         else if (strcmp("$TTL", token) == 0) { 
             token = strtok(NULL, " \t");
@@ -125,18 +113,9 @@ void load_zonelist(TrieNode *root, char *filepath) {
                     fail(filepath, ctx.line_num, "Invalid origin!");
                 }
 
-                ctx.current_origin = strdup(owner);
-                if (ctx.current_origin == NULL) {
-                    fail(filepath, ctx.line_num, "Memory allocation failed!");
-                }
+                // setter
+                set_zone_origin(&ctx, owner);
 
-                to_lowercase(ctx.current_origin);
-
-                ctx.origin_count = split_domain(ctx.current_origin, ctx.origin_labels, 128);
-
-                change_order(ctx.origin_count, ctx.origin_labels);
-
-                ctx.origin_known = true;
                 implicit_origin = true;
             }
 
@@ -146,13 +125,19 @@ void load_zonelist(TrieNode *root, char *filepath) {
                 fail(filepath, ctx.line_num, "Cannot resolve owner!");
             }
 
+            char *owner_storage = strdup(resolved_owner);
+            if(owner_storage == NULL) {
+                fail(ctx.filepath, ctx.line_num, "Allocation failed while setting owner!");
+            }
+
             char *owner_labels[128];
 
-            size_t owner_count = split_domain(resolved_owner, owner_labels, 128);
+            size_t owner_count = split_domain(owner_storage, owner_labels, 128);
 
             change_order(owner_count, owner_labels);
 
             if (!is_name_in_zone(owner_labels, owner_count, ctx.origin_labels, ctx.origin_count)) {
+                free(owner_storage);
                 free(resolved_owner);
                 fail(filepath, ctx.line_num, "Owner is outside the zone!");
             }
@@ -284,6 +269,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
                 fail(filepath, ctx.line_num, "Unknown record type!");
             }
 
+            free(owner_storage);
             free(resolved_owner);
         }
 
@@ -295,6 +281,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
 
     free(ctx.last_owner);
     free(ctx.current_origin);
+    free(ctx.origin_storage);
     free(line);
     fclose(fptr);
 }
@@ -310,57 +297,3 @@ uint32_t converter(char *useme, char *filepath, size_t line_num, unsigned long m
     return (uint32_t)value;
 }
 
-char *resolve_name(char *name, char *origin) {
-    if (name == NULL || origin == NULL) {
-        return NULL;
-    }
-
-    // @ for origin
-    if (strcmp(name, "@") == 0) {
-        return strdup(origin);
-    }
-
-    // Make a lowercase copy of name
-    char *lower_name = strdup(name);
-    if (lower_name == NULL) {
-        return NULL;
-    }
-
-    to_lowercase(lower_name);
-
-    // dot trailing
-    size_t name_len = strlen(lower_name);
-    if (name_len > 0 && lower_name[name_len - 1] == '.') {
-        return lower_name;
-    }
-
-    // Relative name + origin
-    size_t origin_len = strlen(origin);
-    char *result = malloc(name_len + 1 + origin_len + 1);
-    if (result == NULL) {
-        free(lower_name);
-        return NULL;
-    }
-
-    strcpy(result, lower_name);
-    strcat(result, ".");
-    strcat(result, origin);
-
-    free(lower_name);
-
-    return result;
-}
-
-bool is_name_in_zone(char **name_labels, size_t name_count, char **origin_labels, size_t origin_count) {
-    if (name_count < origin_count) {
-        return false;
-    }
-
-    for (size_t i = 0; i < origin_count; i++) {
-        if (strcmp(name_labels[i], origin_labels[i]) != 0) {
-            return false;
-        }
-    }
-
-    return true;
-}

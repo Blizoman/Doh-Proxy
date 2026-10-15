@@ -30,7 +30,7 @@ size_t split_domain(char *domain, char *labels[], size_t max_labels) {
     return count;
 }
 
-bool is_token_valid(char *token) {
+bool is_token_valid(const char *token) {
     size_t length = strlen(token);
 
     // Remove one trailing dot
@@ -88,7 +88,7 @@ bool is_token_valid(char *token) {
 }
 
 
-bool has_trailing_dot(char *token) {
+bool has_trailing_dot(const char *token) {
     size_t length = strlen(token);
     if (length > 0 && token[length - 1] == '.') {
         return true;

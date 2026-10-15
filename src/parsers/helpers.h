@@ -16,9 +16,9 @@ void fail(const char *filepath, size_t line_num, char *msg);
 
 size_t split_domain(char *domain, char *labels[], size_t max_labels);
 
-bool is_token_valid(char *token);
+bool is_token_valid(const char *token);
 
-bool has_trailing_dot(char *token);
+bool has_trailing_dot(const char *token);
 
 void change_order(size_t count, char *labels[]);
 
