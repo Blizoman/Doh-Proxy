@@ -83,51 +83,65 @@ static TrieNode *find_owner_node(ZoneParseContext *ctx, const char *resolved_own
 }
 
 // Parse record header: TTL / IN / TYPE
-static char *parse_record_type(ZoneParseContext *ctx, char *token, char **saveptr) {
-    char *type_token = NULL;
+static char *parse_record_type(ZoneParseContext *ctx, char *token, char **saveptr, uint32_t *effective_ttl) {
+    bool has_explicit_ttl = false;
+    uint32_t ttl = 0;
+    // TTL
+    if (token != NULL && is_ttl_format(token)) {
+        ttl = converter(token, ctx->filepath, ctx->line_num, MAX_SINT);
 
-    for (size_t idx = 0; idx < 3 && token != NULL; idx++) {
-        if (is_ttl_format(token)) {
-            // TODO: TTL
-        }
-        else if (strcasecmp(token, "IN") == 0) {
-            // TODO: IN
-        }
-        else {
-            // TYPE
-            type_token = token;
-            break;
-        }
-
+        has_explicit_ttl = true;
         token = strtok_r(NULL, " \t", saveptr);
     }
-
-    if (type_token == NULL) {
-        fail(ctx->filepath, ctx->line_num, "Line does not match record form!");
+    // IN
+    if (token != NULL && strcasecmp(token, "IN") == 0) {
+        token = strtok_r(NULL, " \t", saveptr);
     }
-
-    return type_token;
+    // Record control
+    if (token == NULL) {
+        fail(ctx->filepath, ctx->line_num, "Missing record type!");
+    }
+    // Use given TTL
+    if (has_explicit_ttl) {
+        *effective_ttl = ttl;
+    }
+    // Use default '3600' TTL
+    else if (ctx->has_default_ttl) {
+        *effective_ttl = ctx->default_ttl;
+    }
+    // TTL is obligatoire
+    else {
+        fail(ctx->filepath, ctx->line_num, "Missing TTL!");
+    }
+    return token;
 }
 
 // Dispatch to the corresponding RDATA parser
-static void dispatch_record(ZoneParseContext *ctx, TrieNode *node, const char *resolved_owner, char *type_token, char **saveptr) {
+static void dispatch_record(ZoneParseContext *ctx, TrieNode *node, const char *resolved_owner, char *type_token, char **saveptr, uint32_t effective_ttl) {
+    // Reject records of other types if this owner already has a CNAME.
+    // A CNAME cannot coexist with other RR types at the same owner.
+    if (node->zone_data != NULL && node->zone_data->cname != NULL) {
+        if(strcasecmp(type_token, "CNAME") != 0) {
+            fail(ctx->filepath, ctx->line_num, "CNAME conflicts with another record!");
+        } 
+    }
     if (strcasecmp(type_token, "SOA") == 0) {
-        parse_soa(ctx, node, resolved_owner, saveptr);
+        parse_soa(ctx, node, resolved_owner, saveptr, effective_ttl);
     }
     else if (strcasecmp(type_token, "NS") == 0) {
-        parse_ns(ctx, node, resolved_owner, saveptr);
+        parse_ns(ctx, node, effective_ttl, saveptr);
     }
     else if (strcasecmp(type_token, "A") == 0) {
-        parse_a(ctx, node, resolved_owner, saveptr);
+        parse_a(ctx, node, effective_ttl, saveptr);
     }
     else if (strcasecmp(type_token, "AAAA") == 0) {
-        parse_aaaa(ctx, node, resolved_owner, saveptr);
+        parse_aaaa(ctx, node, effective_ttl, saveptr);
     }
     else if (strcasecmp(type_token, "CNAME") == 0) {
-        parse_cname(ctx, node, resolved_owner, saveptr);
+        parse_cname(ctx, node, effective_ttl, saveptr);
     }
     else if (strcasecmp(type_token, "MX") == 0) {
-        parse_mx(ctx, node, resolved_owner, saveptr);
+        parse_mx(ctx, node, effective_ttl, saveptr);
     }
     else {
         fail(ctx->filepath, ctx->line_num, "Unknown record type!");
@@ -147,13 +161,14 @@ void parse_zone_record(ZoneParseContext *ctx, char *token, bool has_owner_prefix
 
     TrieNode *node = find_owner_node(ctx, resolved_owner);
 
-    char *type_token = parse_record_type(ctx, token, saveptr);
+    uint32_t effective_ttl = 0;
+    char *type_token = parse_record_type(ctx, token, saveptr, &effective_ttl);
 
     if (implicit_origin && strcasecmp(type_token, "SOA") != 0) {
         fail(ctx->filepath, ctx->line_num,"First record without $ORIGIN must be SOA!");
     }
 
-    dispatch_record(ctx, node, resolved_owner, type_token, saveptr);
+    dispatch_record(ctx, node, resolved_owner, type_token, saveptr, effective_ttl);
 
     free(resolved_owner);
 }
