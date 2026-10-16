@@ -6,6 +6,9 @@
 #include <stdint.h>
 #include "trie.h"
 
+#define MAX_SINT 2147483647
+#define MAX_UINT 4294967295
+
 typedef struct {
     char *current_origin;    // Canonical copy of origin
     char *origin_storage;    // Copy of current_origin for work

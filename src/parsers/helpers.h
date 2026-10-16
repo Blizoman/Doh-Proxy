@@ -8,6 +8,7 @@
 #include <ctype.h>
 #include <string.h> 
 #include <stdlib.h>
+#include <stdint.h>
 
 
 void to_lowercase(char *str);
@@ -23,5 +24,7 @@ bool has_trailing_dot(const char *token);
 void change_order(size_t count, char *labels[]);
 
 bool is_ttl_format(char *token);
+
+uint32_t converter(const char *useme, const char *filepath, size_t line_num, unsigned long max_value);
 
 #endif

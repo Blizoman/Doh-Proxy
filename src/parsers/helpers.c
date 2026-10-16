@@ -116,3 +116,14 @@ bool is_ttl_format(char *token) {
     }
     return true;
 }
+
+uint32_t converter(const char *useme, const char *filepath, size_t line_num, unsigned long max_value) {
+    // Safe convertions
+    char *endptr;
+    unsigned long value = strtoul(useme, &endptr, 10);
+    if (*endptr != '\0' || value > max_value) {
+        fail(filepath, line_num, "Invalid SOA record!");
+    }
+
+    return (uint32_t)value;
+}
