@@ -1,4 +1,4 @@
-#include "dns.h"
+#include "dns_parsing.h"
 
 bool dns_parse_header(const uint8_t *buffer, size_t length, DNSHeader *header) {
     // Atleast 12b before reading 
@@ -198,6 +198,8 @@ DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery 
 
     // Step 6
     size_t offset = query->question_end;
+    bool has_opt = false;
+    uint16_t udp_size = 0;
 
     // ANSWER
     for (uint16_t i = 0; i < query->header.ancount; i++) {
@@ -232,11 +234,11 @@ DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery 
             return DNS_FORMERR;
         }
         if (type == 41) {
-            if (query->has_opt || !root_owner) {
+            if (has_opt || !root_owner) {
                 return DNS_FORMERR;
             }
-            query->has_opt = true;
-            query->udp_size = rr_class;
+            has_opt = true;
+            udp_size = rr_class;
         }
     }
 
@@ -244,6 +246,9 @@ DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery 
     if (offset != length) {
         return DNS_FORMERR;
     }
+
+    query->has_opt = has_opt;
+    query->udp_size = udp_size;
 
     // Step 7
     if (query->question.qclass != 1) {

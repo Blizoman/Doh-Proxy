@@ -1,5 +1,5 @@
-#ifndef DNS_H
-#define DNS_H
+#ifndef DNS_PARSING_H
+#define DNS_PARSING_H
 
 #include <stdint.h>
 #include <stddef.h>
