@@ -1,8 +1,8 @@
 #ifndef SOCKETS_H
 #define SOCKETS_H
 
-//#define _POSIX_C_SOURCE 200112L
-
+#include <stdint.h>
+#include <stddef.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netdb.h>
@@ -11,12 +11,24 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <arpa/inet.h>
+#include <stdbool.h>
 
 typedef struct {
-    int arr[4];
-    size_t counter;
+    int fd;
+    int family;
+    int type;
+} SocketInfo;
+
+typedef struct {
+    SocketInfo items[4];
+    size_t count;
 } ServerSockets;
 
-ServerSockets initSockets(char *address, int port);
+void closeSockets(ServerSockets *sockets);
+
+ServerSockets initSockets(const char *address, int port);
+
+void sockets_print_listening(const ServerSockets *sockets);
 
 #endif
