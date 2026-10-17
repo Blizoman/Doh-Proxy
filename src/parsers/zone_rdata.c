@@ -51,6 +51,16 @@ void parse_soa(ZoneParseContext *ctx, TrieNode *node, const char *resolved_owner
             free(soa);
             fail(ctx->filepath, ctx->line_num, "Cannot resolve SOA name!");
         }
+
+        // Correct DNS name format
+        if (!is_token_valid(soa->mname) || !has_trailing_dot(soa->mname) ||
+            !is_token_valid(soa->rname) || !has_trailing_dot(soa->rname)) {
+            free(soa->mname);
+            free(soa->rname);
+            free(soa);
+            fail(ctx->filepath, ctx->line_num, "Invalid SOA domain name!");
+        }
+
         soa->serial = serial_value;
         soa->refresh = refresh_value;
         soa->retry = retry_value;
@@ -328,7 +338,8 @@ void parse_cname(ZoneParseContext *ctx, TrieNode *node, uint32_t ttl, char **sav
     // CNAME cannot coexist with other record types
     if (data->cname != NULL || data->soa != NULL ||
         data->a.count > 0 || data->aaaa.count > 0 ||
-        data->ns.count > 0 || data->mx_count > 0) 
+        data->ns.count > 0 || data->mx_count > 0 || 
+        data->has_unsupported_rr) 
         {
         free(resolved_cname);
         fail(ctx->filepath, ctx->line_num, "CNAME conflicts with another record!");

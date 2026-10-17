@@ -38,6 +38,7 @@ typedef struct {
 
 typedef struct {
     bool is_apex;
+    bool has_unsupported_rr;
     //** SOA   **//
     SOARecord *soa;
     //** A | AAAA | NS **//

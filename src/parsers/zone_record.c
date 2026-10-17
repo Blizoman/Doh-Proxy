@@ -1,5 +1,35 @@
 #include "zone_record.h"
 
+// Check for registered types 
+static bool is_registered_rr(const char *type_token) {
+    char *const registered_types[] = {
+        "TXT", "PTR", "SRV", "CAA", "DNAME", "HINFO",
+        "DNSKEY", "DS", "RRSIG", "NSEC", "MD", "LOC",
+        "TLSA", "SSHFP", "SVCB", "MF", "NAPTR", "WKS",
+        "URI", "AVC", "DOA", "AMTRELAY", "IXFR", "NULL", 
+        "RESINFO", "WALLET", "CLA", "IPN", "TKEY", "TSIG",
+        "TA", "DLV", "DELEG", "AXFR", "MAILB", "MAILA",
+        "SPF", "UINFO", "UID", "GID", "UNSPEC", "HTTPS",
+        "NID", "L32", "L64", "LP", "EUI48", "SMIMEA",
+        "EUI64", "NXNAME", "CSYNC", "ZONEMD", "RT", 
+        "DSYNC", "HHIT", "BRID", "UNECE", "ISO", "NSEC3PARAM",
+        "DELEGPARAM", "HIP", "NINFO", "RKEY", "DHCID", "NSEC3",
+        "TALINK", "CDS", "CDNSKEY", "OPENPGPKEY", "NSAP-PTR",
+        "ATMA", "KX", "CERT", "SIG", "KEY", "PX", "GPOS",
+        "A6", "DNAME", "SINK", "OPT", "APL", "AAAA", 
+        "IPSECKEY", "NXT", "EID", "NIMLOC", "NSAP",
+        "MINFO", "MX", "RP", "AFSDB", "X25", "ISDN", 
+        "A", "NS", "MD", "CNAME", "SOA",  "MB", "MG", "MR"
+    };
+
+    size_t count = sizeof(registered_types) / sizeof(registered_types[0]);
+    for (size_t i = 0; i < count; i++) {
+        if (strcasecmp(type_token, registered_types[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // Resolve owner and initialize implicit origin if needed
 static char *parse_owner(ZoneParseContext *ctx, char **token, bool has_owner_prefix, char **saveptr, bool *implicit_origin) {
@@ -143,6 +173,19 @@ static void dispatch_record(ZoneParseContext *ctx, TrieNode *node, const char *r
     else if (strcasecmp(type_token, "MX") == 0) {
         parse_mx(ctx, node, effective_ttl, saveptr);
     }
+    else if (is_registered_rr(type_token)) {
+        fprintf(stderr, "%s:%zu: Warning: Unsupported RR type %s\n",
+                ctx->filepath, ctx->line_num, type_token);
+        // Remember that this owner has an unsupported RR type.
+        if (node->zone_data == NULL) {
+            node->zone_data = calloc(1, sizeof(ZoneData));
+
+            if (node->zone_data == NULL) {
+                fail(ctx->filepath, ctx->line_num, "Memory allocation failed!");
+            }
+        }
+        node->zone_data->has_unsupported_rr = true;
+    }
     else {
         fail(ctx->filepath, ctx->line_num, "Unknown record type!");
     }
@@ -172,3 +215,4 @@ void parse_zone_record(ZoneParseContext *ctx, char *token, bool has_owner_prefix
 
     free(resolved_owner);
 }
+

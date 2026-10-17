@@ -9,6 +9,7 @@
 #include <string.h> 
 #include <stdlib.h>
 #include <stdint.h>
+#include <errno.h> //stdtoul errno control
 
 
 void to_lowercase(char *str);

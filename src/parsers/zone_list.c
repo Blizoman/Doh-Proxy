@@ -44,7 +44,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
             if (ctx.origin_known) {
                 fail(ctx.filepath, ctx.line_num, "$ORIGIN specified twice!");
             }
-            token = strtok_r(NULL, " \t", &saveptr);;
+            token = strtok_r(NULL, " \t", &saveptr);
             if (token == NULL) {
                 fail(ctx.filepath, ctx.line_num, "$ORIGIN missing value!");
             }
@@ -54,11 +54,15 @@ void load_zonelist(TrieNode *root, char *filepath) {
             if (!is_token_valid(token)) {
                 fail(ctx.filepath, ctx.line_num, "Invalid origin!");
             }
+            // Exactly no tokens leading ORIGIN
+            if (strtok_r(NULL, " \t", &saveptr) != NULL) {
+                fail(ctx.filepath, ctx.line_num, "Too many $ORIGIN arguments!");
+            }
             // setter
             set_zone_origin(&ctx, token);
         }
         else if (strcmp("$TTL", token) == 0) { 
-            token = strtok_r(NULL, " \t", &saveptr);;
+            token = strtok_r(NULL, " \t", &saveptr);
             if (token == NULL) {
                 fail(filepath, ctx.line_num, "$TTL missing value!");
             }
@@ -66,16 +70,13 @@ void load_zonelist(TrieNode *root, char *filepath) {
                 fail(filepath, ctx.line_num, "Invalid TTL!");
             }
 
-            // Transform into num (unsigned long) and control its range
-            // (before contained uint32 but aftercheck fo overflow was need so
-            // I changed the value type into ULONG)
-            unsigned long value = strtoul(token, NULL, 10);
-            if (value > MAX_SINT) {
-                fail(filepath, ctx.line_num, "TTL out of range!");
+            // Exactly no tokens leading TTL
+            if (strtok_r(NULL, " \t", &saveptr) != NULL) {
+                fail(ctx.filepath, ctx.line_num, "Too many $TTL arguments!");
             }
 
             // Cast recast into uint32
-            ctx.default_ttl = (uint32_t)value;
+            ctx.default_ttl = converter(token, ctx.filepath, ctx.line_num, MAX_SINT);
             ctx.has_default_ttl = true;
         }
         else{

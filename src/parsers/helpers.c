@@ -118,11 +118,18 @@ bool is_ttl_format(char *token) {
 }
 
 uint32_t converter(const char *useme, const char *filepath, size_t line_num, unsigned long max_value) {
+    if (useme == NULL || !is_ttl_format((char *)useme)) {
+        fail(filepath, line_num, "Invalid numeric value!");
+    }
+    
     // Safe convertions
     char *endptr;
+    errno = 0;
     unsigned long value = strtoul(useme, &endptr, 10);
-    if (*endptr != '\0' || value > max_value) {
-        fail(filepath, line_num, "Invalid SOA record!");
+    
+    // Errno for strtoul convertion
+    if (errno == ERANGE || *endptr != '\0' || value > max_value) {
+        fail(filepath, line_num, "Numeric value out of range!");
     }
 
     return (uint32_t)value;
