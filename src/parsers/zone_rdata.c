@@ -1,15 +1,32 @@
 #include "zone_rdata.h"
 
-void parse_soa(ZoneParseContext *ctx, TrieNode *node, const char *resolved_owner, char **saveptr, uint32_t ttl) {
 
+// Check whether a string already exists in an RRset.
+static bool is_duplicate_record(NameRecords *records, const char *value) {
+    for (size_t i = 0; i < records->count; i++) {
+        if (strcmp(records->names[i], value) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void parse_soa(ZoneParseContext *ctx, TrieNode *node, const char *resolved_owner, char **saveptr, uint32_t ttl) {
+    // Contorl of duplication of SOA record inside same zonefile
     if (ctx->seen_soa) {
         fail(ctx->filepath, ctx->line_num, "More than one SOA record!");
+    }
+
+    // Reject a zone apex already loaded from another zonefile
+    if (node->zone_data != NULL && node->zone_data->is_apex) {
+        fail(ctx->filepath, ctx->line_num, "Duplicate zone apex!");
     }
     
     if (strcmp(resolved_owner, ctx->current_origin) != 0) {
         fail(ctx->filepath, ctx->line_num, "SOA owner is not the origin!");
     }
-    
+    // RGL mname         rname           serial     refresh retry expire  minimum
+    // EX: ns1.home.lan. admin.home.lan. 2026091401 7200    3600  1209600 3600
     char *mname = strtok_r(NULL, " \t", saveptr);
     char *rname = strtok_r(NULL, " \t", saveptr);
     char *serial = strtok_r(NULL, " \t", saveptr);
@@ -116,6 +133,10 @@ void parse_a(ZoneParseContext *ctx, TrieNode *node, uint32_t ttl, char **saveptr
         fail(ctx->filepath, ctx->line_num, "Different TTLs in A RRset!");
     }
 
+    if (is_duplicate_record(records, next_token)) {
+        return;
+    }
+
     // Realloc for new address 
     char **new_names = realloc(records->names, (records->count + 1) * sizeof(char *));
     if (new_names == NULL) {
@@ -163,6 +184,10 @@ void parse_aaaa(ZoneParseContext *ctx, TrieNode *node, uint32_t ttl, char **save
     // New AAAA record cannot have different TTL
     if (records->count > 0 && records->ttl != ttl) {
         fail(ctx->filepath, ctx->line_num, "Different TTLs in AAAA RRset!");
+    }
+    
+    if (is_duplicate_record(records, next_token)) {
+        return;
     }
 
     // Realloc for new address 
@@ -218,6 +243,11 @@ void parse_ns(ZoneParseContext *ctx, TrieNode *node, uint32_t ttl, char **savept
     // New NS record cannot have different TTL
     if (records->count > 0 && records->ttl != ttl) {
         fail(ctx->filepath, ctx->line_num, "Different TTLs in NS RRset!");
+    }
+
+    if (is_duplicate_record(records, resolved_ns)) {
+        free(resolved_ns);
+        return;
     }
 
     // Realloc for new address 
@@ -283,6 +313,15 @@ void parse_mx(ZoneParseContext *ctx, TrieNode *node, uint32_t ttl, char **savept
     // MX records at the same owner must have the same TTL
     if (data->mx_count > 0 && data->mx_ttl != ttl) {
         fail(ctx->filepath, ctx->line_num, "Different TTLs in MX RRset!");
+    }
+
+    // Ignore duplicate MX records.
+    for (size_t i = 0; i < data->mx_count; i++) {
+        if (data->mx[i].preference == preference &&
+            strcmp(data->mx[i].exchange, resolved_exchange) == 0) {
+            free(resolved_exchange);
+            return;
+        }
     }
 
     // Extend the array by one MXRecord

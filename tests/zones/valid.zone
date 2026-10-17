@@ -1,0 +1,10 @@
+$ORIGIN home.lan.
+$TTL 3600
+@ IN SOA ns1 admin 1 7200 3600 1209600 3600
+@ IN NS ns1
+router IN A 192.168.1.1
+router IN AAAA fd00::1
+media IN CNAME router
+
+@ IN MX 10 mail
+@ IN MX 20 backup

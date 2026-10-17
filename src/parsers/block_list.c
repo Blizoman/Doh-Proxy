@@ -3,8 +3,7 @@
 void load_blocklist(TrieNode *root, char *filepath) {
     FILE* fptr = fopen(filepath, "r");
     if (fptr == NULL) {
-        fprintf(stderr, "Error: Cannot open file %s !\n", filepath);
-        exit(EX_CONFIG);
+        fail(filepath, 0, "Cannot open blocklist file!");
     }
 
     char *line = NULL;
@@ -39,6 +38,9 @@ void load_blocklist(TrieNode *root, char *filepath) {
 
         while (token != NULL) {
 
+            // Case IN-sensitive
+            to_lowercase(token);
+
             // Does not contains digits and dots only or is not a keyword
             if (!is_ipv4(token) && !is_local_hostname(token)) {
                 
@@ -46,9 +48,6 @@ void load_blocklist(TrieNode *root, char *filepath) {
                 if (!is_token_valid(token)) {
                     fail(filepath, line_num,"Invalid domain name!" );
                 }
-
-                // Case IN-sensitive
-                to_lowercase(token);
                 
                 // strip by dots
                 char *labels[128];

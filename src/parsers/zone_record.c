@@ -202,6 +202,13 @@ void parse_zone_record(ZoneParseContext *ctx, char *token, bool has_owner_prefix
         fail(ctx->filepath, ctx->line_num, "Cannot resolve owner!");
     }
 
+    // Validate the resolved owner before inserting it into the trie.
+    if (!is_token_valid(resolved_owner) || !has_trailing_dot(resolved_owner)) {
+
+        free(resolved_owner);
+        fail(ctx->filepath, ctx->line_num, "Invalid owner name!");
+    }
+
     TrieNode *node = find_owner_node(ctx, resolved_owner);
 
     uint32_t effective_ttl = 0;

@@ -8,8 +8,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
 
     FILE* fptr = fopen(filepath, "r");
     if (fptr == NULL) {
-        fprintf(stderr, "Error: Cannot open file %s !\n", ctx.filepath);
-        exit(EX_CONFIG);
+         fail(filepath, 0, "Cannot open zone file!");
     }
 
     char *line = NULL;

@@ -1,0 +1,5 @@
+# Test blocklist
+ads.example.com
+tracker.example.net
+0.0.0.0 telemetry.example.org
+:: LOCALHOST ip6-loopback

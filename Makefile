@@ -2,7 +2,7 @@
 ###- @auth.: Andrej Bliznak (xblizna00)
 ###---###---###---###---###---###---###
 CC = gcc
-CFLAGS = -std=c17 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror 
+CFLAGS = -std=c17 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -Werror 
 LDFLAGS = -lcurl -lssl -lcrypto  
 INCLUDES = -Isrc -Isrc/cli -Isrc/trie -Isrc/parsers -Isrc/net
 
