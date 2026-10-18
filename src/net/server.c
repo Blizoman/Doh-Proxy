@@ -84,7 +84,12 @@ void server_run(ServerContext *ctx) {
                 rcode = RCODE_REFUSED;
             }
             else if (result == DNS_VALID) {
-                if (block_lookup(ctx->block_root, &query.question)) {
+                ZoneLookupResult zone = zone_lookup(ctx->zone_root, &query.question);
+                if (zone.is_local) {
+                    // TODO: Local DNS response
+                    // zatim SERVFAIL
+                }
+                else if (block_lookup(ctx->block_root, &query.question)) {
                     rcode = RCODE_NXDOMAIN;
                 }
             }

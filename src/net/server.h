@@ -10,6 +10,7 @@
 #include "trie.h"
 #include "config.h"
 #include "block_lookup.h"
+#include "zone_lookup.h"
 
 typedef struct {
     const Config *config;
