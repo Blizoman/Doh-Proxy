@@ -4,6 +4,8 @@
 #include "trie.h"
 #include "block_list.h"
 #include "zone_list.h"
+#include "sockets.h"
+#include "server.h"
 
 int main(int argc, char *argv[]) {
 
@@ -32,7 +34,21 @@ int main(int argc, char *argv[]) {
         load_zonelist(zone_root, config.zone_files[idx]);
     }
 
-    // !#4#! - NETeeeeem
+    // !#4#! - Initialize listening sockets
+    ServerSockets sockets = initSockets(config.address, (int)config.port);
+
+    ServerContext ctx = {
+        .config = &config,
+        .block_root = block_root,
+        .zone_root = zone_root,
+        .sockets = &sockets
+    };
+
+    // !#5#! - Run DNS server
+    server_run(&ctx);
+
+    // !#6#! - Close listening sockets
+    closeSockets(&sockets);
 
     freeNode(block_root);
     freeNode(zone_root);

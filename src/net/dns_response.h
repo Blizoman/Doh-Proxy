@@ -4,6 +4,15 @@
 
 #include "dns_parsing.h"
 
+typedef enum {
+    RCODE_NOERROR  = 0,
+    RCODE_FORMERR  = 1,
+    RCODE_SERVFAIL = 2,
+    RCODE_NXDOMAIN = 3,
+    RCODE_NOTIMP   = 4,
+    RCODE_REFUSED  = 5
+} DNSRcode;
+
 size_t dns_build_response(const uint8_t *request, const DNSQuery *query, uint8_t rcode,
                             bool authoritative, uint8_t *response, size_t capacity);
 

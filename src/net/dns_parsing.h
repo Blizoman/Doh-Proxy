@@ -11,7 +11,7 @@ typedef enum {
     DNS_DROP,   // QR=1      -> drop message
     DNS_NOTIMP, // OPCODE!=0 -> ret RDCODE 4
     DNS_FORMERR,// QDCOUNT!=1-> ret RCODE 1
-    DNS_REFUSED
+    DNS_REFUSED //           -> ret RCODE 5
 } DNSValidation;
 
 typedef struct {
