@@ -1,10 +1,17 @@
 #include "dns_response.h"
 
 
-// Write a 16-bit value in network byte order.
+// Write a 16-bit value in network byte order
 static void write_u16(uint8_t *buffer, uint16_t value) {
     buffer[0] = (uint8_t)(value >> 8);
     buffer[1] = (uint8_t)(value & 0xFF);
+}
+// Write a 32-bit value in network byte order
+static void write_u32(uint8_t *buffer, uint32_t value) {
+    buffer[0] = (uint8_t)(value >> 24);
+    buffer[1] = (uint8_t)(value >> 16);
+    buffer[2] = (uint8_t)(value >> 8);
+    buffer[3] = (uint8_t)(value & 0xFF);
 }
 
 // Build DNS response flags.
@@ -24,6 +31,29 @@ static uint16_t build_flags(uint16_t request_flags, uint8_t rcode, bool authorit
     flags |= (rcode & 0x0F);
 
     return flags;
+}
+
+static bool write_a_record(uint8_t *response, size_t capacity, size_t *offset, uint32_t ttl, const char *ip) {
+    if (*offset > capacity || capacity - *offset < 16) {
+        return false;
+    }
+    write_u16(response + *offset, 0xC00C); //TODO: kompresny pointer
+    *offset += 2;
+    write_u16(response + *offset, 1); // A
+    *offset += 2;
+    write_u16(response + *offset, 1); // IN
+    *offset += 2;
+    write_u32(response + *offset, ttl); // TTL
+    *offset += 4;
+    write_u16(response + *offset, 4); // RDLENGHT
+    *offset += 2;
+    uint8_t ipv4[4];                        // IPv4
+    if (inet_pton(AF_INET, ip, ipv4) != 1) {
+        return false;
+    }
+    memcpy(response + *offset, ipv4, 4);
+    *offset += 4;
+    return true;
 }
 
 size_t dns_build_response(const uint8_t *request, const DNSQuery *query, uint8_t rcode,

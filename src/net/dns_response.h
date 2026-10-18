@@ -1,7 +1,7 @@
 #ifndef DNS_RESPONSE_H
 #define DNS_RESPONSE_H
 
-
+#include <arpa/inet.h>
 #include "dns_parsing.h"
 
 typedef enum {
