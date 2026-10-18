@@ -3,7 +3,7 @@
 
 void to_lowercase(char *token) {
     for (size_t idx = 0; token[idx] != '\0'; idx++) {
-        token[idx] = tolower(token[idx]);
+        token[idx] = tolower((unsigned char)token[idx]);
     }
 }
 
