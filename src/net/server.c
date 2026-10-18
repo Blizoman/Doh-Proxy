@@ -83,6 +83,11 @@ void server_run(ServerContext *ctx) {
             else if (result == DNS_REFUSED) {
                 rcode = RCODE_REFUSED;
             }
+            else if (result == DNS_VALID) {
+                if (block_lookup(ctx->block_root, &query.question)) {
+                    rcode = RCODE_NXDOMAIN;
+                }
+            }
 
             // Build DNS response - (ID, flags, question, OPT)
             size_t response_len = dns_build_response(buffer, &query, rcode, false, response, sizeof(response));

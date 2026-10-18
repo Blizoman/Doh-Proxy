@@ -9,6 +9,7 @@
 #include "dns_response.h"
 #include "trie.h"
 #include "config.h"
+#include "block_lookup.h"
 
 typedef struct {
     const Config *config;
