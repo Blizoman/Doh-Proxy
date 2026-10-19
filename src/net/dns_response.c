@@ -136,6 +136,27 @@ static void w_rr_end(DNSWriter *w, size_t len_pos) {
     w->buf[len_pos + 1] = (uint8_t)(rd_length & 0xFF);
 }
 
+static void w_owner(DNSWriter *w, const uint8_t *wire, size_t len, const char *text) {
+    if (text != NULL) {
+        w_name(w, text);
+    }
+    else {
+        w_bytes(w, wire, len);
+    }
+}
+
+static void rr_commit(DNSWriter *w, size_t len_pos, uint16_t *count) {
+    w_rr_end(w, len_pos);
+    if (w->failed) {
+        return;
+    }
+    if (*count == UINT16_MAX) {
+        w->failed = true;
+        return;
+    }
+    (*count)++;
+}
+
 static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len, const char *owner_text, 
                         const ZoneData *data, uint16_t qtype) {
     // ANSWER - A records
@@ -152,26 +173,16 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
                 break;
             }
             // Write original QNAME as record owner
-            if (owner_text != NULL) {
-                w_name(w, owner_text);
-            }
-            else {
-                w_bytes(w, owner_wire, owner_len);
-            }
+            w_owner(w, owner_wire, owner_len, owner_text);
             // Write TYPE, CLASS, TTL and reserve RDLENGTH
             size_t len_pos = w_rr_begin(w, 1, a->ttl);
             // Write IPv4 address as RDATA
             w_bytes(w, ipv4, sizeof(ipv4));
             // Fill RDLENGTH
-            w_rr_end(w, len_pos);
-
-            if (w->failed || w->an == UINT16_MAX) {
-                w->failed = true;
+            rr_commit(w, len_pos, &w->an);
+            if (w->failed) {
                 break;
             }
-
-            // One more answer record
-            w->an++;
         }
     }
 
@@ -189,26 +200,16 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
                 break;
             }
             // Write original QNAME as record owner
-            if (owner_text != NULL) {
-                w_name(w, owner_text);
-            }
-            else {
-                w_bytes(w, owner_wire, owner_len);
-            }
+            w_owner(w, owner_wire, owner_len, owner_text);
             // Write TYPE, CLASS, TTL and reserve RDLENGTH
             size_t len_pos = w_rr_begin(w, 28, aaaa->ttl);
             // Write IPv6 address as RDATA
             w_bytes(w, ipv6, sizeof(ipv6));
             // Fill RDLENGTH
-            w_rr_end(w, len_pos);
-
-            if (w->failed || w->an == UINT16_MAX) {
-                w->failed = true;
+            rr_commit(w, len_pos, &w->an);
+            if (w->failed) {
                 break;
             }
-
-            // One more answer record
-            w->an++;
         }
     }
     
@@ -221,26 +222,16 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
         for (size_t i = 0; i < ns->count; i++) {
 
             // Write original QNAME as record owner
-            if (owner_text != NULL) {
-                w_name(w, owner_text);
-            }
-            else {
-                w_bytes(w, owner_wire, owner_len);
-            }
+            w_owner(w, owner_wire, owner_len, owner_text);
             // TYPE = 2, CLASS = IN, TTL and reserve RDLENGTH
             size_t len_pos = w_rr_begin(w, 2, ns->ttl);
             // RDATA = domain name of nameserver
             w_name(w, ns->names[i]);
             // Fill RDLENGTH
-            w_rr_end(w, len_pos);
-
-            if (w->failed || w->an == UINT16_MAX) {
-                w->failed = true;
+            rr_commit(w, len_pos, &w->an);
+            if (w->failed) {
                 break;
             }
-
-            // One more answer record
-            w->an++;
         }
     } 
 
@@ -251,25 +242,17 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
         for (size_t i = 0; i < data->mx_count; i++) {
 
             // Owner = original QNAME
-            if (owner_text != NULL) {
-                w_name(w, owner_text);
-            }
-            else {
-                w_bytes(w, owner_wire, owner_len);
-            }
+            w_owner(w, owner_wire, owner_len, owner_text);
             // TYPE = MX (15), CLASS = IN, TTL
             size_t len_pos = w_rr_begin(w, 15, data->mx_ttl);
             // RDATA = preference + exchange
             w_u16(w, data->mx[i].preference);
             w_name(w, data->mx[i].exchange);
             // Fill RDLENGTH
-            w_rr_end(w, len_pos);
-
-            if (w->failed || w->an == UINT16_MAX) {
-                w->failed = true;
+            rr_commit(w, len_pos, &w->an);
+            if (w->failed) {
                 break;
             }
-            w->an++;
         }
     }
     
@@ -280,12 +263,7 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
             const SOARecord *soa = data->soa;
 
             // Owner = original QNAME
-            if (owner_text != NULL) {
-                w_name(w, owner_text);
-            }
-            else {
-                w_bytes(w, owner_wire, owner_len);
-            }
+            w_owner(w, owner_wire, owner_len, owner_text);
             // TYPE = SOA (6), CLASS = IN, TTL
             size_t len_pos = w_rr_begin(w, 6, soa->ttl);
             // SOA RDATA
@@ -297,14 +275,7 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
             w_u32(w, soa->expire);
             w_u32(w, soa->minimum);
             // Fill RDLENGTH
-            w_rr_end(w, len_pos);
-
-            if (w->failed || w->an == UINT16_MAX) {
-                w->failed = true;
-            }
-            else {
-                w->an++;
-            }
+            rr_commit(w, len_pos, &w->an);
         }
     }
 
@@ -315,25 +286,13 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
             const CNAMERecord *cname = data->cname;
 
             // Owner = original QNAME
-            if (owner_text != NULL) {
-                w_name(w, owner_text);
-            }
-            else {
-                w_bytes(w, owner_wire, owner_len);
-            }
+            w_owner(w, owner_wire, owner_len, owner_text);
             // TYPE = CNAME (5), CLASS = IN, TTL
             size_t len_pos = w_rr_begin(w, 5, cname->ttl);
             // CNAME RDATA
             w_name(w, cname->name);
             // Fill RDLENGTH
-            w_rr_end(w, len_pos);
-
-            if (w->failed || w->an == UINT16_MAX) {
-                w->failed = true;
-            }
-            else {
-                w->an++;
-            }
+            rr_commit(w, len_pos, &w->an);
         }
     }
     
@@ -420,8 +379,8 @@ size_t dns_build_response(const uint8_t *request, const DNSQuery *query, uint8_t
     return w.off;
 }
 
-size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, const ZoneLookupResult *zone,
-                                uint8_t *response, size_t capacity) {
+size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, TrieNode *zone_root,
+                                const ZoneLookupResult *zone, uint8_t *response, size_t capacity) {
     DNSWriter w;
     w_init(&w, response, capacity);
 
@@ -449,16 +408,114 @@ size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, c
     }
 
     // ANSWER Registered
+    uint16_t qtype = query->question.qtype;
+    ZoneLookupResult authority_zone = *zone;
+    bool add_negative_soa = false;
+    bool cname_stopped = false;
+
     if (zone->owner != NULL && zone->owner->zone_data != NULL) {
         const ZoneData *data = zone->owner->zone_data;
-        add_rrsets(&w, query->question.name, query->question.name_length, NULL, data, query->question.qtype);
+
+        if (data->cname != NULL && qtype != 5 && qtype != 255) {
+            TrieNode *current = zone->owner;
+            TrieNode *seen[8]; // 8 hopps max
+            size_t seen_count = 0;
+
+            const char *current_name = NULL;
+        
+            while (current != NULL && current->zone_data != NULL &&
+                current->zone_data->cname != NULL && seen_count < 8) {
+
+                // Detect repeated CNAME nodes
+                bool repeated = false;
+                for (size_t i = 0; i < seen_count; i++) {
+                    if (seen[i] == current) {
+                        repeated = true;
+                        break;
+                    }
+                }
+
+                if (repeated) {
+                    cname_stopped = true;
+                    break;
+                }
+
+                seen[seen_count++] = current;
+
+                // Write current CNAME into ANSWER
+                if (current_name == NULL) {
+                    add_rrsets(&w, query->question.name, query->question.name_length, NULL, current->zone_data, 5);
+                }
+                else {
+                    add_rrsets(&w, NULL, 0, current_name, current->zone_data, 5);
+                }
+
+                if (w.failed) {
+                    break;
+                }
+
+                // Follow CNAME target
+                const char *target = current->zone_data->cname->name;
+                ZoneLookupResult next = zone_lookup_name(zone_root, target);
+
+                if (!next.is_local) {
+                    cname_stopped = true;
+                    break;
+                }
+
+                authority_zone = next;
+                current_name = target;
+                current = next.owner;
+            }
+
+            if (!w.failed && !cname_stopped) {
+                if (current != NULL && current->zone_data != NULL &&
+                    current->zone_data->cname != NULL) {
+                    cname_stopped = true;
+                }
+                // Final target exists: write requested RRset
+                else if (current == NULL) {
+                    rcode = RCODE_NXDOMAIN;
+                    add_negative_soa = true;
+                }
+                else {
+                    // Final target exists
+                    size_t previous_an = w.an;
+
+                    if (current->zone_data != NULL) {
+                        add_rrsets(&w, NULL, 0, current_name, current->zone_data, qtype);
+                    }
+
+                    // Final target exists but has no requested RR type
+                    if (w.an == previous_an) {
+                        add_negative_soa = true;
+                    }
+                }
+            }
+        }
+        else {
+            add_rrsets(&w, query->question.name, query->question.name_length, NULL, data, query->question.qtype);
+            if (w.an == 0) {
+                add_negative_soa = true;
+            }
+        }
+    }
+    else {
+        // Original owner does not exist or has no ZoneData
+        add_negative_soa = true;
+    }
+    // CNAME cycle, external target or hop limit:
+    // return only collected CNAME records, without SOA.
+    if (cname_stopped) {
+        rcode = RCODE_NOERROR;
+        add_negative_soa = false;
     }
        
 
     // AUTHORITY - SOA for NXDOMAIN / NODATA
-    if (w.an == 0) {
-        if (zone->apex != NULL && zone->apex->zone_data != NULL) {
-            const SOARecord *soa = zone->apex->zone_data->soa;
+    if (add_negative_soa) {
+        if (authority_zone.apex != NULL && authority_zone.apex->zone_data != NULL) {
+            const SOARecord *soa = authority_zone.apex->zone_data->soa;
             if (soa != NULL) {
                 // Owner
                 w_name(&w, soa->owner);
@@ -479,14 +536,7 @@ size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, c
                 w_u32(&w, soa->expire);
                 w_u32(&w, soa->minimum);
                 // Fill RDLENGTH
-                w_rr_end(&w, len_pos);
-        
-                if (w.failed || w.ns == UINT16_MAX) {
-                    w.failed = true;
-                }
-                else {
-                    w.ns++;
-                }
+                rr_commit(&w, len_pos, &w.ns);
             }
             
         }

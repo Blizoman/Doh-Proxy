@@ -91,7 +91,7 @@ void server_run(ServerContext *ctx) {
 
                 if (zone.is_local) {
                     local = true;
-                    response_len = dns_build_local_response(buffer, &query, &zone, response, sizeof(response));
+                    response_len = dns_build_local_response(buffer, &query, ctx->zone_root, &zone, response, sizeof(response));
 
                 }
                 else if (block_lookup(ctx->block_root, &query.question)) {

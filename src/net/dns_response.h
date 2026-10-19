@@ -30,7 +30,7 @@ typedef struct {
 size_t dns_build_response(const uint8_t *request, const DNSQuery *query, uint8_t rcode,
                             bool authoritative, uint8_t *response, size_t capacity);
 
-size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, const ZoneLookupResult *zone,
-                                uint8_t *response, size_t capacity);
+size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, TrieNode *zone_root,
+                                const ZoneLookupResult *zone, uint8_t *response, size_t capacity);
 
 #endif
