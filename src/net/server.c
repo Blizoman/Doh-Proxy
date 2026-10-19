@@ -1,5 +1,61 @@
 #include "server.h"
 
+static ProcessResult process_message(ServerContext *ctx, const uint8_t *request, size_t request_len, 
+                                     uint8_t *response, size_t capacity) {
+    ProcessResult out = {
+        .status = PROCESS_DROP,
+        .response_len = 0,
+        .rcode = RCODE_SERVFAIL
+    };
+    // Validate DNS query (1.-8. steps)
+    DNSQuery query;
+    DNSValidation result = dns_validate_query(request, request_len, &query);
+
+
+    if (result == DNS_DROP) {
+        return out;
+    }
+
+    // Prepare response
+    uint8_t rcode = RCODE_SERVFAIL;
+
+    if (result == DNS_FORMERR) {
+        rcode = RCODE_FORMERR;
+    }
+    else if (result == DNS_NOTIMP) {
+        rcode = RCODE_NOTIMP;
+    }
+    else if (result == DNS_REFUSED) {
+        rcode = RCODE_REFUSED;
+    }
+    else if (result == DNS_VALID) {
+        ZoneLookupResult zone = zone_lookup(ctx->zone_root, &query.question);
+
+        if (zone.is_local) {
+            out.response_len = dns_build_local_response(request, &query, ctx->zone_root, &zone, response, capacity);
+            if (out.response_len > 0) {
+                out.status = PROCESS_READY;
+                out.rcode = (uint8_t)((response[3]) & 0x0F);
+            }
+            return out;
+        }
+
+        if (block_lookup(ctx->block_root, &query.question)) {
+            rcode = RCODE_NXDOMAIN;
+        }
+
+        // TODO: DoH
+    }
+
+    out.response_len = dns_build_response(request, &query, rcode, false, response, capacity);
+    if (out.response_len > 0) {
+        out.status = PROCESS_READY;
+        out.rcode = rcode;
+    }
+
+    return out;
+}
+
 void server_run(ServerContext *ctx) {
     // Create list of followed fd`s
     int epfd = epoll_create1(EPOLL_CLOEXEC);
@@ -63,59 +119,19 @@ void server_run(ServerContext *ctx) {
                 continue;
             }
 
-            // Validate DNS query (1.-8. steps)
-            DNSQuery query;
-            DNSValidation result = dns_validate_query(buffer, (size_t)received, &query);
+            ProcessResult result = process_message(ctx, buffer, (size_t)received, response, sizeof(response));
 
-
-            if (result == DNS_DROP) {
-                continue;
-            }
-
-            // Prepare response
-            uint8_t rcode = RCODE_SERVFAIL;
-            size_t response_len = 0;
-            bool local = false;
-
-            if (result == DNS_FORMERR) {
-                rcode = RCODE_FORMERR;
-            }
-            else if (result == DNS_NOTIMP) {
-                rcode = RCODE_NOTIMP;
-            }
-            else if (result == DNS_REFUSED) {
-                rcode = RCODE_REFUSED;
-            }
-            else if (result == DNS_VALID) {
-                ZoneLookupResult zone = zone_lookup(ctx->zone_root, &query.question);
-
-                if (zone.is_local) {
-                    local = true;
-                    response_len = dns_build_local_response(buffer, &query, ctx->zone_root, &zone, response, sizeof(response));
-
-                }
-                else if (block_lookup(ctx->block_root, &query.question)) {
-                    rcode = RCODE_NXDOMAIN;
-                }
-            }
-
-            // Use standard builder only for non-local responses
-            if (!local) {
-                response_len = dns_build_response(buffer, &query, rcode, false, response, sizeof(response));
-            }
-
-            if (response_len == 0) {
-                fprintf(stderr, "Cannot build DNS response\n");
+            if (result.status == PROCESS_DROP || result.response_len == 0) {
                 continue;
             }
 
             // Send response from the same UDP socket
-            ssize_t sent = sendto(fd, response, response_len, 0, (struct sockaddr *)&client, client_len);
+            ssize_t sent = sendto(fd, response, result.response_len, 0, (struct sockaddr *)&client, client_len);
 
             if (sent < 0) {
                 perror("sendto");
             }
-            else if ((size_t)sent != response_len) {
+            else if (result.response_len != (size_t)sent) {
                 fprintf(stderr, "Incomplete UDP response\n");
             }
 
