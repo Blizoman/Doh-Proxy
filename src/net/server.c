@@ -67,12 +67,17 @@ void server_run(ServerContext *ctx) {
             // Validate DNS query (1.-8. steps)
             DNSQuery query;
             DNSValidation result = dns_validate_query(buffer, (size_t)received, &query);
+
+            fprintf(stderr, "Validation: %d\n", (int)result); //TODO: debug
+
             if (result == DNS_DROP) {
                 continue;
             }
 
             // Prepare response
-            uint8_t rcode = RCODE_SERVFAIL; // Default SERVFAIL
+            uint8_t rcode = RCODE_SERVFAIL;
+            size_t response_len = 0;
+            bool local = false;
 
             if (result == DNS_FORMERR) {
                 rcode = RCODE_FORMERR;
@@ -85,29 +90,38 @@ void server_run(ServerContext *ctx) {
             }
             else if (result == DNS_VALID) {
                 ZoneLookupResult zone = zone_lookup(ctx->zone_root, &query.question);
+
                 if (zone.is_local) {
-                    // TODO: Local DNS response
-                    // zatim SERVFAIL
+                    local = true;
+                    response_len = dns_build_local_response(buffer, &query, &zone, response, sizeof(response));
+
+                    fprintf(stderr, "Local response length: %zu\n", response_len); //TODO: debug
                 }
                 else if (block_lookup(ctx->block_root, &query.question)) {
                     rcode = RCODE_NXDOMAIN;
                 }
             }
 
-            // Build DNS response - (ID, flags, question, OPT)
-            size_t response_len = dns_build_response(buffer, &query, rcode, false, response, sizeof(response));
+            // Use standard builder only for non-local responses
+            if (!local) {
+                response_len = dns_build_response(buffer, &query, rcode, false, response, sizeof(response));
+            }
+
             if (response_len == 0) {
-                fprintf(stderr, "Cannot build DNS response \n");
+                fprintf(stderr, "Cannot build DNS response\n");
                 continue;
             }
-            // Response goes trough same fd as query came
+
+            // Send response from the same UDP socket
             ssize_t sent = sendto(fd, response, response_len, 0, (struct sockaddr *)&client, client_len);
+
             if (sent < 0) {
                 perror("sendto");
             }
             else if ((size_t)sent != response_len) {
                 fprintf(stderr, "Incomplete UDP response\n");
             }
+
         }
     }
     

@@ -1,18 +1,141 @@
 #include "dns_response.h"
 
+static void w_init(DNSWriter *w, uint8_t *buffer, size_t capacity) {
+    w->buf = buffer;
+    w->cap = capacity;
+    w->off = 0;
+    w->an = 0;
+    w->ns = 0;
+    w->ar = 0;
+    w->failed = false;
+}
+
+static void w_bytes(DNSWriter *w, const void *data, size_t length) {
+    if (w->failed) {
+        return;
+    }
+    // Check if length bytes fit into buff
+    if (w->off > w->cap || w->cap - w->off < length) {
+        w->failed = true;
+        return;
+    }
+    memcpy(w->buf + w->off, data, length);
+    w->off += length;
+}
 
 // Write a 16-bit value in network byte order
-static void write_u16(uint8_t *buffer, uint16_t value) {
-    buffer[0] = (uint8_t)(value >> 8);
-    buffer[1] = (uint8_t)(value & 0xFF);
+static void w_u16(DNSWriter *w, uint16_t value) {
+    uint8_t bytes[2];
+
+    bytes[0] = (uint8_t)(value >> 8);
+    bytes[1] = (uint8_t)(value & 0xFF);
+
+    w_bytes(w, bytes, sizeof(bytes));
 }
+
+// Re-write 2-bytes without moving head
+static void put_u16(uint8_t *p, uint16_t value) {
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)(value & 0xFF);
+}
+
 // Write a 32-bit value in network byte order
-static void write_u32(uint8_t *buffer, uint32_t value) {
-    buffer[0] = (uint8_t)(value >> 24);
-    buffer[1] = (uint8_t)(value >> 16);
-    buffer[2] = (uint8_t)(value >> 8);
-    buffer[3] = (uint8_t)(value & 0xFF);
+static void w_u32(DNSWriter *w, uint32_t value) {
+    uint8_t bytes[4];
+
+    bytes[0] = (uint8_t)(value >> 24);
+    bytes[1] = (uint8_t)(value >> 16);
+    bytes[2] = (uint8_t)(value >> 8);
+    bytes[3] = (uint8_t)(value & 0xFF);
+
+    w_bytes(w, bytes, sizeof(bytes));
 }
+
+static void w_name(DNSWriter *w, const char *name) {
+    uint8_t zero = 0;
+    
+    if (name == NULL || name[0] == '\0') {
+        w->failed = true;
+        return;
+    }
+    
+    if (strcmp(name, ".") == 0) {
+        w_bytes(w, &zero, 1);
+        return;
+    }
+    // name is only for reading purposes
+    const char *current = name;
+    // Final zero byte
+    size_t wire_length = 1;     
+    while (*current != '\0') {
+        const char *dot = strchr(current, '.');
+        size_t label_legth;
+        if (dot == NULL) {
+            label_legth = strlen(current);
+        }
+        else{
+            label_legth = dot - current;
+        }
+        if (label_legth < 1 || label_legth > 63) {
+            w->failed = true;
+            return;
+        }
+        wire_length += label_legth + 1;
+        
+        if (wire_length > 255) {
+            w->failed = true;
+            return;
+        }
+        
+        uint8_t length_byte = (uint8_t)label_legth;
+        w_bytes(w, &length_byte, 1);
+        w_bytes(w, current, label_legth);
+        
+        if (dot == NULL) {
+            break;
+        }
+        // Edge case when home.lan.. -> should be denied chichi
+        if (dot[1] == '.') {
+            w->failed = true;
+            return;
+        }
+        
+        current = dot + 1;
+        
+    }
+    // Termiantor
+    w_bytes(w, &zero, 1);
+}
+
+static size_t w_rr_begin(DNSWriter *w, uint16_t type, uint32_t ttl) {
+    w_u16(w, type); // TYPE
+    w_u16(w, 1);    // CLASS
+    w_u32(w, ttl);  // TLL
+    size_t len_pos = w->off;
+    w_u16(w, 0);    // RDLEN
+
+    return len_pos;
+}
+
+static void w_rr_end(DNSWriter *w, size_t len_pos) {
+    if (w->failed) {
+        return;
+    }
+    // COntorl before calculation of RDATA_len
+    if (len_pos > w->off || w->off - len_pos < 2) {
+        w->failed = true;
+        return;
+    }
+    size_t rd_length = w->off - (len_pos + 2);
+    // UP to 65535
+    if (rd_length > UINT16_MAX) {
+        w->failed = true;
+        return;
+    }
+    w->buf[len_pos] = (uint8_t)(rd_length >> 8);
+    w->buf[len_pos + 1] = (uint8_t)(rd_length & 0xFF);
+}
+
 
 // Build DNS response flags.
 static uint16_t build_flags(uint16_t request_flags, uint8_t rcode, bool authoritative) {
@@ -33,79 +156,287 @@ static uint16_t build_flags(uint16_t request_flags, uint8_t rcode, bool authorit
     return flags;
 }
 
-static bool write_a_record(uint8_t *response, size_t capacity, size_t *offset, uint32_t ttl, const char *ip) {
-    if (*offset > capacity || capacity - *offset < 16) {
-        return false;
-    }
-    write_u16(response + *offset, 0xC00C); //TODO: kompresny pointer
-    *offset += 2;
-    write_u16(response + *offset, 1); // A
-    *offset += 2;
-    write_u16(response + *offset, 1); // IN
-    *offset += 2;
-    write_u32(response + *offset, ttl); // TTL
-    *offset += 4;
-    write_u16(response + *offset, 4); // RDLENGHT
-    *offset += 2;
-    uint8_t ipv4[4];                        // IPv4
-    if (inet_pton(AF_INET, ip, ipv4) != 1) {
-        return false;
-    }
-    memcpy(response + *offset, ipv4, 4);
-    *offset += 4;
-    return true;
-}
+
+
 
 size_t dns_build_response(const uint8_t *request, const DNSQuery *query, uint8_t rcode,
                             bool authoritative, uint8_t *response, size_t capacity) {
+    
+    DNSWriter w;
+    w_init(&w, response, capacity);
     // Check for capacity (coudl store onyl 12b)
     if (capacity < 12) {
         return 0;
     }
-    write_u16(response, query->header.id); // first two bytes for ID
     // Writeout and create flags
     uint16_t flags = build_flags(query->header.flags, rcode, authoritative);
-    write_u16(response + 2, flags); // 3rd and 4th bytes for FLAGS
     
-    size_t offset = 12;
 
+    w_u16(&w, query->header.id);   // first two bytes for ID
+    w_u16(&w, flags);              // 3rd and 4th bytes for FLAGS
+    if (query->question_parsed) {
+        w_u16(&w, 1);
+    }
+    else {
+        w_u16(&w, 0);
+    }
+    w_u16(&w, 0);                      // ANCOUNT
+    w_u16(&w, 0);                      // NSCOUNT
+    if (query->has_opt) {              // ARCOUNT
+        w_u16(&w, 1);
+    }
+    else {
+        w_u16(&w, 0);
+    }
+    
+    // QUESTION
     if (query->question_parsed) {
         if (query->question_end < 12) {
             return 0;
         }
-        write_u16(response + 4, 1);
 
-        // Determine bytes lenght of question
         size_t question_length = query->question_end - 12;
-        if (question_length > capacity - offset) {
-            return 0;
-        }
-
-        memcpy(response + offset, request + 12, question_length);
-        offset += question_length;
-    }
-    else {
-        write_u16(response + 4, 0);
+        w_bytes(&w, request + 12, question_length);
     }
     
-    write_u16(response + 6, 0);  // ANCOUNT
-    write_u16(response + 8, 0);  // NSCOUNT
-    write_u16(response + 10, 0); // ARCOUNT
-
+    // OPT
     if (query->has_opt) {
-        if (capacity - offset < 11) {
+        uint8_t root = 0;
+        w_bytes(&w, &root, 1);
+        w_u16(&w, 41);
+        w_u16(&w, 1232);
+        w_u32(&w, 0);
+        w_u16(&w, 0);
+    }
+
+    // FINALIZE
+    if (w.failed) {
+        return 0;
+    }
+
+    return w.off;
+}
+
+size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, const ZoneLookupResult *zone,
+                                uint8_t *response, size_t capacity) {
+    DNSWriter w;
+    w_init(&w, response, capacity);
+
+    // Check for capacity (coudl store onyl 12b)
+    if (capacity < 12) {
+        return 0;
+    }
+
+    uint8_t header[12] = {0};
+    w_bytes(&w, header, sizeof(header));
+
+    // Writeout and create flags
+    uint16_t flags = build_flags(query->header.flags, RCODE_NOERROR, true);
+
+    // QUESTION
+    if (query->question_parsed) {
+        if (query->question_end < 12) {
             return 0;
         }
 
-        response[offset++] = 0;            // Root NAME
-        write_u16(response + offset, 41);  // OPT TYPE
-        offset += 2;
-        write_u16(response + offset, 1232);// UDP payload size
-        offset += 2;
-        memset(response + offset, 0, 6);   // TTL(4) + RDLENGTH(2)
-        offset += 6;
-        write_u16(response + 10, 1);       // ARCOUNT
+        size_t question_length = query->question_end - 12;
+        w_bytes(&w, request + 12, question_length);
     }
+
+    if (zone->owner != NULL && zone->owner->zone_data != NULL) {
+        const ZoneData *data = zone->owner->zone_data;
+
+        // ANSWER - A records
+        if (query->question.qtype == 1 || query->question.qtype == 255) {
+
+            const NameRecords *a = &data->a;
+
+            for (size_t i = 0; i < a->count; i++) {
+                uint8_t ipv4[4];
+
+                // Convert text IPv4 address into 4 bytes
+                if (inet_pton(AF_INET, a->names[i], ipv4) != 1) {
+                    w.failed = true;
+                    break;
+                }
+                // Write original QNAME as record owner
+                w_bytes(&w, query->question.name, query->question.name_length);
+                // Write TYPE, CLASS, TTL and reserve RDLENGTH
+                size_t len_pos = w_rr_begin(&w, 1, a->ttl);
+                // Write IPv4 address as RDATA
+                w_bytes(&w, ipv4, sizeof(ipv4));
+                // Fill RDLENGTH
+                w_rr_end(&w, len_pos);
+
+                if (w.failed || w.an == UINT16_MAX) {
+                    w.failed = true;
+                    break;
+                }
+
+                // One more answer record
+                w.an++;
+            }
+        }
+
+        // ANSWER - AAAA records
+        if (query->question.qtype == 28 || query->question.qtype == 255) {
+
+            const NameRecords *aaaa = &data->aaaa;
+
+            for (size_t i = 0; i < aaaa->count; i++) {
+                uint8_t ipv6[16];
+
+                // Convert text IPv6 address into 4 bytes
+                if (inet_pton(AF_INET6, aaaa->names[i], ipv6) != 1) {
+                    w.failed = true;
+                    break;
+                }
+                // Write original QNAME as record owner
+                w_bytes(&w, query->question.name, query->question.name_length);
+                // Write TYPE, CLASS, TTL and reserve RDLENGTH
+                size_t len_pos = w_rr_begin(&w, 28, aaaa->ttl);
+                // Write IPv6 address as RDATA
+                w_bytes(&w, ipv6, sizeof(ipv6));
+                // Fill RDLENGTH
+                w_rr_end(&w, len_pos);
+
+                if (w.failed || w.an == UINT16_MAX) {
+                    w.failed = true;
+                    break;
+                }
+
+                // One more answer record
+                w.an++;
+            }
+        }
     
-    return offset;
+
+        // ANSWER - NS records
+        if (query->question.qtype == 2 || query->question.qtype == 255) {
+
+            const NameRecords *ns = &data->ns;
+
+            for (size_t i = 0; i < ns->count; i++) {
+
+                // Write original QNAME as record owner
+                w_bytes(&w, query->question.name, query->question.name_length);
+                // TYPE = 2, CLASS = IN, TTL and reserve RDLENGTH
+                size_t len_pos = w_rr_begin(&w, 2, ns->ttl);
+                // RDATA = domain name of nameserver
+                w_name(&w, ns->names[i]);
+                // Fill RDLENGTH
+                w_rr_end(&w, len_pos);
+
+                if (w.failed || w.an == UINT16_MAX) {
+                    w.failed = true;
+                    break;
+                }
+
+                // One more answer record
+                w.an++;
+            }
+        } 
+
+
+        // ANSWER - MX records
+        if (query->question.qtype == 15 || query->question.qtype == 255) {
+
+            for (size_t i = 0; i < data->mx_count; i++) {
+
+                // Owner = original QNAME
+                w_bytes(&w, query->question.name, query->question.name_length);
+                // TYPE = MX (15), CLASS = IN, TTL
+                size_t len_pos = w_rr_begin(&w, 15, data->mx_ttl);
+                // RDATA = preference + exchange
+                w_u16(&w, data->mx[i].preference);
+                w_name(&w, data->mx[i].exchange);
+                // Fill RDLENGTH
+                w_rr_end(&w, len_pos);
+
+                if (w.failed || w.an == UINT16_MAX) {
+                    w.failed = true;
+                    break;
+                }
+                w.an++;
+            }
+        }
+    
+        // ANSWER - SOA records
+        if (query->question.qtype == 6 || query->question.qtype == 255) {
+
+            if (data->soa != NULL) {
+                const SOARecord *soa = data->soa;
+
+                // Owner = original QNAME
+                w_bytes(&w, query->question.name, query->question.name_length);
+                // TYPE = SOA (6), CLASS = IN, TTL
+                size_t len_pos = w_rr_begin(&w, 6, soa->ttl);
+                // SOA RDATA
+                w_name(&w, soa->mname);
+                w_name(&w, soa->rname);
+                w_u32(&w, soa->serial);
+                w_u32(&w, soa->refresh);
+                w_u32(&w, soa->retry);
+                w_u32(&w, soa->expire);
+                w_u32(&w, soa->minimum);
+                // Fill RDLENGTH
+                w_rr_end(&w, len_pos);
+
+                if (w.failed || w.an == UINT16_MAX) {
+                    w.failed = true;
+                }
+                else {
+                    w.an++;
+                }
+            }
+        }
+
+        // ANSWER - CNAME records
+        if (query->question.qtype == 5 || query->question.qtype == 255) {
+
+            if (data->cname != NULL) {
+                const CNAMERecord *cname = data->cname;
+
+                // Owner = original QNAME
+                w_bytes(&w, query->question.name, query->question.name_length);
+                // TYPE = CNAME (5), CLASS = IN, TTL
+                size_t len_pos = w_rr_begin(&w, 5, cname->ttl);
+                // CNAME RDATA
+                w_name(&w, cname->name);
+                // Fill RDLENGTH
+                w_rr_end(&w, len_pos);
+
+                if (w.failed || w.an == UINT16_MAX) {
+                    w.failed = true;
+                }
+                else {
+                    w.an++;
+                }
+            }
+        }
+    }
+
+    // OPT
+    if (query->has_opt) {
+        uint8_t root = 0;
+        w_bytes(&w, &root, 1);
+        w_u16(&w, 41);
+        w_u16(&w, 1232);
+        w_u32(&w, 0);
+        w_u16(&w, 0);
+        w.ar++;
+    }
+
+    if (w.failed) {
+        return 0;
+    }
+
+    put_u16(response + 0, query->header.id);
+    put_u16(response + 2, flags);
+    put_u16(response + 4, 1);
+    put_u16(response + 6, w.an);
+    put_u16(response + 8, w.ns);
+    put_u16(response + 10, w.ar);
+
+    return w.off;
 }
