@@ -230,8 +230,10 @@ size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, c
     uint8_t header[12] = {0};
     w_bytes(&w, header, sizeof(header));
 
-    // Writeout and create flags
-    uint16_t flags = build_flags(query->header.flags, RCODE_NOERROR, true);
+    uint8_t rcode = RCODE_NOERROR;
+    if (zone->owner == NULL) {
+        rcode = RCODE_NXDOMAIN;
+    }
 
     // QUESTION
     if (query->question_parsed) {
@@ -416,6 +418,43 @@ size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, c
         }
     }
 
+    // AUTHORITY - SOA for NXDOMAIN / NODATA
+    if (w.an == 0) {
+        if (zone->apex != NULL && zone->apex->zone_data != NULL) {
+            const SOARecord *soa = zone->apex->zone_data->soa;
+            if (soa != NULL) {
+                // Owner
+                w_name(&w, soa->owner);
+                // TYPE = SOA (6), CLASS = IN, TTL
+                size_t len_pos = 0;
+                if (soa->ttl < soa->minimum) {
+                    len_pos = w_rr_begin(&w, 6, soa->ttl);
+                }
+                else {
+                    len_pos = w_rr_begin(&w, 6, soa->minimum);
+                }
+                // SOA RDATA
+                w_name(&w, soa->mname);
+                w_name(&w, soa->rname);
+                w_u32(&w, soa->serial);
+                w_u32(&w, soa->refresh);
+                w_u32(&w, soa->retry);
+                w_u32(&w, soa->expire);
+                w_u32(&w, soa->minimum);
+                // Fill RDLENGTH
+                w_rr_end(&w, len_pos);
+        
+                if (w.failed || w.ns == UINT16_MAX) {
+                    w.failed = true;
+                }
+                else {
+                    w.ns++;
+                }
+            }
+            
+        }
+    }
+
     // OPT
     if (query->has_opt) {
         uint8_t root = 0;
@@ -432,6 +471,7 @@ size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, c
     }
 
     put_u16(response + 0, query->header.id);
+    uint16_t flags = build_flags(query->header.flags, rcode, true);
     put_u16(response + 2, flags);
     put_u16(response + 4, 1);
     put_u16(response + 6, w.an);
