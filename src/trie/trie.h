@@ -10,6 +10,7 @@
 
 // uint32_t for the size of 0..4294967295
 typedef struct {
+    char *owner; // Full zone apex name (ex.: home.lan.)
     char *mname; 
     char *rname;
     uint32_t serial;

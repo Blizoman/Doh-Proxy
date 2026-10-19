@@ -60,9 +60,11 @@ void parse_soa(ZoneParseContext *ctx, TrieNode *node, const char *resolved_owner
         uint32_t minimum_value = converter(minimum, ctx->filepath, ctx->line_num, MAX_SINT); 
         
         // Fill SOA record
+        soa->owner = strdup(resolved_owner);
         soa->mname = resolve_name(mname, ctx->current_origin);
         soa->rname = resolve_name(rname, ctx->current_origin);
-        if (soa->mname == NULL || soa->rname == NULL) {
+        if (soa->owner == NULL || soa->mname == NULL || soa->rname == NULL) {
+            free(soa->owner);
             free(soa->mname);
             free(soa->rname);
             free(soa);
@@ -72,6 +74,7 @@ void parse_soa(ZoneParseContext *ctx, TrieNode *node, const char *resolved_owner
         // Correct DNS name format
         if (!is_token_valid(soa->mname) || !has_trailing_dot(soa->mname) ||
             !is_token_valid(soa->rname) || !has_trailing_dot(soa->rname)) {
+            free(soa->owner);
             free(soa->mname);
             free(soa->rname);
             free(soa);

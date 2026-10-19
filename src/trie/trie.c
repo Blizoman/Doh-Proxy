@@ -112,6 +112,7 @@ void freeNode(TrieNode *node) {
             
             // SOA
             if (node->zone_data->soa != NULL) {
+                free(node->zone_data->soa->owner);
                 free(node->zone_data->soa->mname);
                 free(node->zone_data->soa->rname);
                 free(node->zone_data->soa);
