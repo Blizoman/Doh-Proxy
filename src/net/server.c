@@ -62,13 +62,11 @@ void server_run(ServerContext *ctx) {
                 perror("recvfrom");
                 continue;
             }
-            fprintf(stderr, "Received %zd bytes on fd %d\n", received, fd); //TODO: debug DELETE pred odovzdanim
 
             // Validate DNS query (1.-8. steps)
             DNSQuery query;
             DNSValidation result = dns_validate_query(buffer, (size_t)received, &query);
 
-            fprintf(stderr, "Validation: %d\n", (int)result); //TODO: debug
 
             if (result == DNS_DROP) {
                 continue;
@@ -95,7 +93,6 @@ void server_run(ServerContext *ctx) {
                     local = true;
                     response_len = dns_build_local_response(buffer, &query, &zone, response, sizeof(response));
 
-                    fprintf(stderr, "Local response length: %zu\n", response_len); //TODO: debug
                 }
                 else if (block_lookup(ctx->block_root, &query.question)) {
                     rcode = RCODE_NXDOMAIN;
