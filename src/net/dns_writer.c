@@ -63,27 +63,27 @@ void w_name(DNSWriter *w, const char *name) {
     size_t wire_length = 1;     
     while (*current != '\0') {
         const char *dot = strchr(current, '.');
-        size_t label_legth;
+        size_t label_length;
         if (dot == NULL) {
-            label_legth = strlen(current);
+            label_length = strlen(current);
         }
         else{
-            label_legth = dot - current;
+            label_length = dot - current;
         }
-        if (label_legth < 1 || label_legth > 63) {
+        if (label_length < 1 || label_length > 63) {
             w->failed = true;
             return;
         }
-        wire_length += label_legth + 1;
+        wire_length += label_length + 1;
         
         if (wire_length > 255) {
             w->failed = true;
             return;
         }
         
-        uint8_t length_byte = (uint8_t)label_legth;
+        uint8_t length_byte = (uint8_t)label_length;
         w_bytes(w, &length_byte, 1);
-        w_bytes(w, current, label_legth);
+        w_bytes(w, current, label_length);
         
         if (dot == NULL) {
             break;
