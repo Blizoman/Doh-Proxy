@@ -1,3 +1,4 @@
+#include <curl/curl.h>
 #include "config.h"
 #include "validator.h"
 #include "parser.h"
@@ -43,6 +44,12 @@ int main(int argc, char *argv[]) {
         .zone_root = zone_root,
         .sockets = &sockets
     };
+    
+    // Initialize libcurl
+    if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
+        fprintf(stderr, "Cannot initialize libcurl\n");
+        return 1;
+    }
 
     // !#5#! - Run DNS server
     server_run(&ctx);
@@ -54,6 +61,8 @@ int main(int argc, char *argv[]) {
     freeNode(zone_root);
     free(config.zone_files);
     free(config.blocklists);
+
+    curl_global_cleanup();
 
     return 0;
 }
