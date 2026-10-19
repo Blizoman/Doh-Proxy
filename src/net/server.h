@@ -11,6 +11,7 @@
 #include "config.h"
 #include "block_lookup.h"
 #include "zone_lookup.h"
+#include "zone_answer.h"
 
 typedef struct {
     const Config *config;
