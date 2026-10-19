@@ -136,6 +136,209 @@ static void w_rr_end(DNSWriter *w, size_t len_pos) {
     w->buf[len_pos + 1] = (uint8_t)(rd_length & 0xFF);
 }
 
+static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len, const char *owner_text, 
+                        const ZoneData *data, uint16_t qtype) {
+    // ANSWER - A records
+    if (qtype == 1 || qtype == 255) {
+
+        const NameRecords *a = &data->a;
+
+        for (size_t i = 0; i < a->count; i++) {
+            uint8_t ipv4[4];
+
+            // Convert text IPv4 address into 4 bytes
+            if (inet_pton(AF_INET, a->names[i], ipv4) != 1) {
+                w->failed = true;
+                break;
+            }
+            // Write original QNAME as record owner
+            if (owner_text != NULL) {
+                w_name(w, owner_text);
+            }
+            else {
+                w_bytes(w, owner_wire, owner_len);
+            }
+            // Write TYPE, CLASS, TTL and reserve RDLENGTH
+            size_t len_pos = w_rr_begin(w, 1, a->ttl);
+            // Write IPv4 address as RDATA
+            w_bytes(w, ipv4, sizeof(ipv4));
+            // Fill RDLENGTH
+            w_rr_end(w, len_pos);
+
+            if (w->failed || w->an == UINT16_MAX) {
+                w->failed = true;
+                break;
+            }
+
+            // One more answer record
+            w->an++;
+        }
+    }
+
+    // ANSWER - AAAA records
+    if (qtype == 28 || qtype == 255) {
+
+        const NameRecords *aaaa = &data->aaaa;
+
+        for (size_t i = 0; i < aaaa->count; i++) {
+            uint8_t ipv6[16];
+
+            // Convert text IPv6 address into 4 bytes
+            if (inet_pton(AF_INET6, aaaa->names[i], ipv6) != 1) {
+                w->failed = true;
+                break;
+            }
+            // Write original QNAME as record owner
+            if (owner_text != NULL) {
+                w_name(w, owner_text);
+            }
+            else {
+                w_bytes(w, owner_wire, owner_len);
+            }
+            // Write TYPE, CLASS, TTL and reserve RDLENGTH
+            size_t len_pos = w_rr_begin(w, 28, aaaa->ttl);
+            // Write IPv6 address as RDATA
+            w_bytes(w, ipv6, sizeof(ipv6));
+            // Fill RDLENGTH
+            w_rr_end(w, len_pos);
+
+            if (w->failed || w->an == UINT16_MAX) {
+                w->failed = true;
+                break;
+            }
+
+            // One more answer record
+            w->an++;
+        }
+    }
+    
+
+    // ANSWER - NS records
+    if (qtype == 2 || qtype == 255) {
+
+        const NameRecords *ns = &data->ns;
+
+        for (size_t i = 0; i < ns->count; i++) {
+
+            // Write original QNAME as record owner
+            if (owner_text != NULL) {
+                w_name(w, owner_text);
+            }
+            else {
+                w_bytes(w, owner_wire, owner_len);
+            }
+            // TYPE = 2, CLASS = IN, TTL and reserve RDLENGTH
+            size_t len_pos = w_rr_begin(w, 2, ns->ttl);
+            // RDATA = domain name of nameserver
+            w_name(w, ns->names[i]);
+            // Fill RDLENGTH
+            w_rr_end(w, len_pos);
+
+            if (w->failed || w->an == UINT16_MAX) {
+                w->failed = true;
+                break;
+            }
+
+            // One more answer record
+            w->an++;
+        }
+    } 
+
+
+    // ANSWER - MX records
+    if (qtype == 15 || qtype == 255) {
+
+        for (size_t i = 0; i < data->mx_count; i++) {
+
+            // Owner = original QNAME
+            if (owner_text != NULL) {
+                w_name(w, owner_text);
+            }
+            else {
+                w_bytes(w, owner_wire, owner_len);
+            }
+            // TYPE = MX (15), CLASS = IN, TTL
+            size_t len_pos = w_rr_begin(w, 15, data->mx_ttl);
+            // RDATA = preference + exchange
+            w_u16(w, data->mx[i].preference);
+            w_name(w, data->mx[i].exchange);
+            // Fill RDLENGTH
+            w_rr_end(w, len_pos);
+
+            if (w->failed || w->an == UINT16_MAX) {
+                w->failed = true;
+                break;
+            }
+            w->an++;
+        }
+    }
+    
+    // ANSWER - SOA records
+    if (qtype == 6 || qtype == 255) {
+
+        if (data->soa != NULL) {
+            const SOARecord *soa = data->soa;
+
+            // Owner = original QNAME
+            if (owner_text != NULL) {
+                w_name(w, owner_text);
+            }
+            else {
+                w_bytes(w, owner_wire, owner_len);
+            }
+            // TYPE = SOA (6), CLASS = IN, TTL
+            size_t len_pos = w_rr_begin(w, 6, soa->ttl);
+            // SOA RDATA
+            w_name(w, soa->mname);
+            w_name(w, soa->rname);
+            w_u32(w, soa->serial);
+            w_u32(w, soa->refresh);
+            w_u32(w, soa->retry);
+            w_u32(w, soa->expire);
+            w_u32(w, soa->minimum);
+            // Fill RDLENGTH
+            w_rr_end(w, len_pos);
+
+            if (w->failed || w->an == UINT16_MAX) {
+                w->failed = true;
+            }
+            else {
+                w->an++;
+            }
+        }
+    }
+
+    // ANSWER - CNAME records
+    if (qtype == 5 || qtype == 255) {
+
+        if (data->cname != NULL) {
+            const CNAMERecord *cname = data->cname;
+
+            // Owner = original QNAME
+            if (owner_text != NULL) {
+                w_name(w, owner_text);
+            }
+            else {
+                w_bytes(w, owner_wire, owner_len);
+            }
+            // TYPE = CNAME (5), CLASS = IN, TTL
+            size_t len_pos = w_rr_begin(w, 5, cname->ttl);
+            // CNAME RDATA
+            w_name(w, cname->name);
+            // Fill RDLENGTH
+            w_rr_end(w, len_pos);
+
+            if (w->failed || w->an == UINT16_MAX) {
+                w->failed = true;
+            }
+            else {
+                w->an++;
+            }
+        }
+    }
+    
+}
+
 
 // Build DNS response flags.
 static uint16_t build_flags(uint16_t request_flags, uint8_t rcode, bool authoritative) {
@@ -245,178 +448,12 @@ size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, c
         w_bytes(&w, request + 12, question_length);
     }
 
+    // ANSWER Registered
     if (zone->owner != NULL && zone->owner->zone_data != NULL) {
         const ZoneData *data = zone->owner->zone_data;
-
-        // ANSWER - A records
-        if (query->question.qtype == 1 || query->question.qtype == 255) {
-
-            const NameRecords *a = &data->a;
-
-            for (size_t i = 0; i < a->count; i++) {
-                uint8_t ipv4[4];
-
-                // Convert text IPv4 address into 4 bytes
-                if (inet_pton(AF_INET, a->names[i], ipv4) != 1) {
-                    w.failed = true;
-                    break;
-                }
-                // Write original QNAME as record owner
-                w_bytes(&w, query->question.name, query->question.name_length);
-                // Write TYPE, CLASS, TTL and reserve RDLENGTH
-                size_t len_pos = w_rr_begin(&w, 1, a->ttl);
-                // Write IPv4 address as RDATA
-                w_bytes(&w, ipv4, sizeof(ipv4));
-                // Fill RDLENGTH
-                w_rr_end(&w, len_pos);
-
-                if (w.failed || w.an == UINT16_MAX) {
-                    w.failed = true;
-                    break;
-                }
-
-                // One more answer record
-                w.an++;
-            }
-        }
-
-        // ANSWER - AAAA records
-        if (query->question.qtype == 28 || query->question.qtype == 255) {
-
-            const NameRecords *aaaa = &data->aaaa;
-
-            for (size_t i = 0; i < aaaa->count; i++) {
-                uint8_t ipv6[16];
-
-                // Convert text IPv6 address into 4 bytes
-                if (inet_pton(AF_INET6, aaaa->names[i], ipv6) != 1) {
-                    w.failed = true;
-                    break;
-                }
-                // Write original QNAME as record owner
-                w_bytes(&w, query->question.name, query->question.name_length);
-                // Write TYPE, CLASS, TTL and reserve RDLENGTH
-                size_t len_pos = w_rr_begin(&w, 28, aaaa->ttl);
-                // Write IPv6 address as RDATA
-                w_bytes(&w, ipv6, sizeof(ipv6));
-                // Fill RDLENGTH
-                w_rr_end(&w, len_pos);
-
-                if (w.failed || w.an == UINT16_MAX) {
-                    w.failed = true;
-                    break;
-                }
-
-                // One more answer record
-                w.an++;
-            }
-        }
-    
-
-        // ANSWER - NS records
-        if (query->question.qtype == 2 || query->question.qtype == 255) {
-
-            const NameRecords *ns = &data->ns;
-
-            for (size_t i = 0; i < ns->count; i++) {
-
-                // Write original QNAME as record owner
-                w_bytes(&w, query->question.name, query->question.name_length);
-                // TYPE = 2, CLASS = IN, TTL and reserve RDLENGTH
-                size_t len_pos = w_rr_begin(&w, 2, ns->ttl);
-                // RDATA = domain name of nameserver
-                w_name(&w, ns->names[i]);
-                // Fill RDLENGTH
-                w_rr_end(&w, len_pos);
-
-                if (w.failed || w.an == UINT16_MAX) {
-                    w.failed = true;
-                    break;
-                }
-
-                // One more answer record
-                w.an++;
-            }
-        } 
-
-
-        // ANSWER - MX records
-        if (query->question.qtype == 15 || query->question.qtype == 255) {
-
-            for (size_t i = 0; i < data->mx_count; i++) {
-
-                // Owner = original QNAME
-                w_bytes(&w, query->question.name, query->question.name_length);
-                // TYPE = MX (15), CLASS = IN, TTL
-                size_t len_pos = w_rr_begin(&w, 15, data->mx_ttl);
-                // RDATA = preference + exchange
-                w_u16(&w, data->mx[i].preference);
-                w_name(&w, data->mx[i].exchange);
-                // Fill RDLENGTH
-                w_rr_end(&w, len_pos);
-
-                if (w.failed || w.an == UINT16_MAX) {
-                    w.failed = true;
-                    break;
-                }
-                w.an++;
-            }
-        }
-    
-        // ANSWER - SOA records
-        if (query->question.qtype == 6 || query->question.qtype == 255) {
-
-            if (data->soa != NULL) {
-                const SOARecord *soa = data->soa;
-
-                // Owner = original QNAME
-                w_bytes(&w, query->question.name, query->question.name_length);
-                // TYPE = SOA (6), CLASS = IN, TTL
-                size_t len_pos = w_rr_begin(&w, 6, soa->ttl);
-                // SOA RDATA
-                w_name(&w, soa->mname);
-                w_name(&w, soa->rname);
-                w_u32(&w, soa->serial);
-                w_u32(&w, soa->refresh);
-                w_u32(&w, soa->retry);
-                w_u32(&w, soa->expire);
-                w_u32(&w, soa->minimum);
-                // Fill RDLENGTH
-                w_rr_end(&w, len_pos);
-
-                if (w.failed || w.an == UINT16_MAX) {
-                    w.failed = true;
-                }
-                else {
-                    w.an++;
-                }
-            }
-        }
-
-        // ANSWER - CNAME records
-        if (query->question.qtype == 5 || query->question.qtype == 255) {
-
-            if (data->cname != NULL) {
-                const CNAMERecord *cname = data->cname;
-
-                // Owner = original QNAME
-                w_bytes(&w, query->question.name, query->question.name_length);
-                // TYPE = CNAME (5), CLASS = IN, TTL
-                size_t len_pos = w_rr_begin(&w, 5, cname->ttl);
-                // CNAME RDATA
-                w_name(&w, cname->name);
-                // Fill RDLENGTH
-                w_rr_end(&w, len_pos);
-
-                if (w.failed || w.an == UINT16_MAX) {
-                    w.failed = true;
-                }
-                else {
-                    w.an++;
-                }
-            }
-        }
+        add_rrsets(&w, query->question.name, query->question.name_length, NULL, data, query->question.qtype);
     }
+       
 
     // AUTHORITY - SOA for NXDOMAIN / NODATA
     if (w.an == 0) {
