@@ -2,7 +2,7 @@
 ###- @auth.: Andrej Bliznak (xblizna00)
 ###---###---###---###---###---###---###
 CC = gcc
-CFLAGS = -std=c17 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -Werror 
+CFLAGS = -std=c17 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -Werror -MMD -MP
 LDFLAGS = -lcurl -lssl -lcrypto  
 INCLUDES = -Isrc -Isrc/cli -Isrc/trie -Isrc/parsers -Isrc/net
 
@@ -43,7 +43,7 @@ valgrind: $(EXECUTABLE)
 	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -u https://1.1.1.1/dns-query -b test_block.txt -z test_zone.txt
 
 clean:
-	rm -f $(EXECUTABLE) $(OBJECTS)
+	rm -f $(EXECUTABLE) $(OBJECTS) $(OBJECTS:.o=.d)
 
 sync:
 	ssh -p $(VM_PORT) $(SSH_OPTS) $(VM_USER)@$(VM_HOST) "mkdir -p $(VM_DEST)"
@@ -57,3 +57,5 @@ reset:
 
 ssh:
 	ssh -p $(VM_PORT) $(SSH_OPTS) $(VM_USER)@$(VM_HOST)
+
+-include $(OBJECTS:.o=.d)
