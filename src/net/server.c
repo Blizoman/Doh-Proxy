@@ -74,7 +74,7 @@ void server_run(ServerContext *ctx) {
 
         struct epoll_event event = {
             .events = EPOLLIN,
-            .data.fd = sock->fd // Load after fd wakes up
+            .data.ptr = &sock->tag // Load after fd wakes up
         };
 
         if (epoll_ctl(epfd, EPOLL_CTL_ADD, sock->fd, &event) == -1) {
@@ -104,13 +104,17 @@ void server_run(ServerContext *ctx) {
         }
 
         for (int i = 0; i < ready; i++) {
-            int fd = events[i].data.fd;
+            EpollTag *tag = events[i].data.ptr;
+            if(tag->kind != TAG_LISTENER) {
+                continue;
+            }
+            SocketInfo *sock = (SocketInfo *)tag;
+            int fd = sock->fd;
             
             struct sockaddr_storage client;         // Client address
             socklen_t client_len = sizeof(client);  // size of client addr
 
-            ssize_t received = recvfrom(fd, buffer, sizeof(buffer), 0, 
-                                        (struct sockaddr *)&client, &client_len);
+            ssize_t received = recvfrom(fd, buffer, sizeof(buffer), 0, (struct sockaddr *)&client, &client_len);
             if (received < 0) {
                 if (errno == EAGAIN || errno == EWOULDBLOCK) {
                     continue;

@@ -66,6 +66,7 @@ ServerSockets initSockets(const char *address, int port) {
             closeSockets(&sockets);
             exit(EX_UNAVAILABLE);
         }
+        sockets.items[sockets.count].tag.kind = TAG_LISTENER;
         sockets.items[sockets.count].fd = udp_socket;
         sockets.items[sockets.count].family = AF_INET6;
         sockets.items[sockets.count].type = SOCK_DGRAM;
@@ -77,6 +78,7 @@ ServerSockets initSockets(const char *address, int port) {
             closeSockets(&sockets);
             exit(EX_UNAVAILABLE);
         }
+        sockets.items[sockets.count].tag.kind = TAG_LISTENER;
         sockets.items[sockets.count].fd = tcp_socket;
         sockets.items[sockets.count].family = AF_INET6;
         sockets.items[sockets.count].type = SOCK_STREAM;
@@ -88,6 +90,7 @@ ServerSockets initSockets(const char *address, int port) {
             closeSockets(&sockets);
             exit(EX_UNAVAILABLE);
         }
+        sockets.items[sockets.count].tag.kind = TAG_LISTENER;
         sockets.items[sockets.count].fd = udp_socket;
         sockets.items[sockets.count].family = AF_INET;
         sockets.items[sockets.count].type = SOCK_DGRAM;
@@ -99,6 +102,7 @@ ServerSockets initSockets(const char *address, int port) {
             closeSockets(&sockets);
             exit(EX_UNAVAILABLE);
         }
+        sockets.items[sockets.count].tag.kind = TAG_LISTENER;
         sockets.items[sockets.count].fd = tcp_socket;
         sockets.items[sockets.count].family = AF_INET;
         sockets.items[sockets.count].type = SOCK_STREAM;
@@ -112,6 +116,7 @@ ServerSockets initSockets(const char *address, int port) {
             closeSockets(&sockets);
             exit(EX_UNAVAILABLE);
         }
+        sockets.items[sockets.count].tag.kind = TAG_LISTENER;
         sockets.items[sockets.count].fd = udp_socket;
         sockets.items[sockets.count].family = AF_INET;
         sockets.items[sockets.count].type = SOCK_DGRAM;
@@ -123,6 +128,7 @@ ServerSockets initSockets(const char *address, int port) {
             closeSockets(&sockets);
             exit(EX_UNAVAILABLE);
         }
+        sockets.items[sockets.count].tag.kind = TAG_LISTENER;
         sockets.items[sockets.count].fd = tcp_socket;
         sockets.items[sockets.count].family = AF_INET;
         sockets.items[sockets.count].type = SOCK_STREAM;
@@ -136,6 +142,7 @@ ServerSockets initSockets(const char *address, int port) {
             closeSockets(&sockets);
             exit(EX_UNAVAILABLE);
         }
+        sockets.items[sockets.count].tag.kind = TAG_LISTENER;
         sockets.items[sockets.count].fd = udp_socket;
         sockets.items[sockets.count].family = AF_INET6;
         sockets.items[sockets.count].type = SOCK_DGRAM;
@@ -147,6 +154,7 @@ ServerSockets initSockets(const char *address, int port) {
             closeSockets(&sockets);
             exit(EX_UNAVAILABLE);
         }
+        sockets.items[sockets.count].tag.kind = TAG_LISTENER;
         sockets.items[sockets.count].fd = tcp_socket;
         sockets.items[sockets.count].family = AF_INET6;
         sockets.items[sockets.count].type = SOCK_STREAM;

@@ -14,7 +14,10 @@
 #include <arpa/inet.h>
 #include <stdbool.h>
 
+#include "reply.h"
+
 typedef struct {
+    EpollTag tag;
     int fd;
     int family;
     int type;
