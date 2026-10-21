@@ -2,7 +2,7 @@
 ###- @auth.: Andrej Bliznak (xblizna00)
 ###---###---###---###---###---###---###
 CC = gcc
-CFLAGS = -std=c17 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -Werror -MMD -MP
+CFLAGS = -std=c17 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -Werror
 LDFLAGS = -lcurl -lssl -lcrypto  
 INCLUDES = -Isrc -Isrc/cli -Isrc/trie -Isrc/parsers -Isrc/net
 
@@ -11,6 +11,7 @@ EXECUTABLE = isa-dnsproxy
 
 ###---###---###---###---###---###---###
 SOURCES = $(wildcard src/*.c src/cli/*.c src/trie/*.c src/parsers/*.c src/net/*.c)
+HEADERS = $(wildcard src/*.h src/cli/*.h src/trie/*.h src/parsers/*.h src/net/*.h)
 OBJECTS = $(SOURCES:.c=.o)
 
 ###---###---###---###---###---###---###
@@ -30,7 +31,7 @@ $(EXECUTABLE): $(OBJECTS)
 	$(CC) $(CFLAGS) $(OBJECTS) -o $(EXECUTABLE) $(LDFLAGS)
 	chmod +x $(EXECUTABLE)
 
-%.o: %.c
+%.o: %.c $(HEADERS)
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
 NixDevShellName:
@@ -43,7 +44,7 @@ valgrind: $(EXECUTABLE)
 	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -u https://1.1.1.1/dns-query -b test_block.txt -z test_zone.txt
 
 clean:
-	rm -f $(EXECUTABLE) $(OBJECTS) $(OBJECTS:.o=.d)
+	rm -f $(EXECUTABLE) $(OBJECTS)
 
 sync:
 	ssh -p $(VM_PORT) $(SSH_OPTS) $(VM_USER)@$(VM_HOST) "mkdir -p $(VM_DEST)"
@@ -58,4 +59,3 @@ reset:
 ssh:
 	ssh -p $(VM_PORT) $(SSH_OPTS) $(VM_USER)@$(VM_HOST)
 
--include $(OBJECTS:.o=.d)

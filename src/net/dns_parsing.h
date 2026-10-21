@@ -46,4 +46,8 @@ DNSValidation dns_validate_header(const DNSHeader *header);
 bool dns_parse_question(const uint8_t *buffer, size_t length, DNSQuestion *question, size_t *end_offset);
 
 DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery *query);
+
+bool dns_question_equal(const DNSQuestion *a, const DNSQuestion *b);
+
+bool dns_validate_response(const uint8_t *buffer, size_t length, const DNSQuestion *expected);
 #endif

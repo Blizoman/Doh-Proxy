@@ -261,3 +261,46 @@ DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery 
     }
     return DNS_VALID;
 }
+
+bool dns_question_equal(const DNSQuestion *a, const DNSQuestion *b) {
+    if (a->qtype != b->qtype || a->qclass != b->qclass || a->name_length != b->name_length) {
+        return false;
+    }
+
+    for (size_t i = 0; i < a->name_length; i++) {
+        unsigned char x = a->name[i];
+        unsigned char y = b->name[i];
+
+        if (x >= 'A' && x <= 'Z') {
+            x += 'a' - 'A';
+        }
+        if (y >= 'A' && y <= 'Z') {
+            y += 'a' - 'A';
+        }
+        if (x != y) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool dns_validate_response(const uint8_t *buffer, size_t length, const DNSQuestion *expected) {
+    DNSHeader header;
+    DNSQuestion question;
+    size_t end = 0;
+
+    if (length > 65535 || !dns_parse_header(buffer, length, &header)) {
+        return false;
+    }
+
+    uint16_t qr = (header.flags >> 15) & 0x0001;
+    uint16_t opcode = (header.flags >> 11) & 0x000F;
+
+    if (qr != 1 || opcode != 0 || header.qdcount != 1) {
+        return false;
+    }
+    if (!dns_parse_question(buffer, length, &question, &end)) {
+        return false;
+    }
+    return dns_question_equal(&question, expected);
+}
