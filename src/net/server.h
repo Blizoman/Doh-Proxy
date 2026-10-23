@@ -12,6 +12,7 @@
 #include "block_lookup.h"
 #include "zone_lookup.h"
 #include "zone_answer.h"
+#include "forwarding.h"
 
 typedef enum {
     PROCESS_DROP,

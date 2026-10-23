@@ -39,12 +39,13 @@ static ProcessResult process_message(ServerContext *ctx, const uint8_t *request,
             }
             return out;
         }
-
-        if (block_lookup(ctx->block_root, &query.question)) {
+        else if (block_lookup(ctx->block_root, &query.question)) {
             rcode = RCODE_NXDOMAIN;
         }
-
-        // TODO: DoH
+        else {
+            out.status = PROCESS_FORWARD;
+            return out;
+        }
     }
 
     out.response_len = dns_build_response(request, &query, rcode, false, response, capacity);
@@ -63,6 +64,14 @@ void server_run(ServerContext *ctx) {
         perror("epoll_create1");
         return;
     }
+
+    Forwarder *forwarder = forward_create(ctx->config, epfd, 128);
+    if (forwarder == NULL) {
+        fprintf(stderr, "Cannot initialize forwarding\n");
+        close(epfd);
+        return;
+    }
+
 
     for (size_t idx = 0; idx < ctx->sockets->count; idx++) {
         SocketInfo *sock = &ctx->sockets->items[idx];
@@ -105,9 +114,14 @@ void server_run(ServerContext *ctx) {
 
         for (int i = 0; i < ready; i++) {
             EpollTag *tag = events[i].data.ptr;
+            if(tag->kind == TAG_FORWARD) {
+                forwarder_on_event(forwarder, tag, events[i].events);
+                continue;
+            }
             if(tag->kind != TAG_LISTENER) {
                 continue;
             }
+
             SocketInfo *sock = (SocketInfo *)tag;
             int fd = sock->fd;
             
@@ -123,25 +137,37 @@ void server_run(ServerContext *ctx) {
                 continue;
             }
 
+            ReplyTarget target = {
+                .kind = REPLY_UDP,
+                .fd = fd,
+                .client = client,
+                .client_len = client_len,
+                .conn = NULL
+            };
+
             ProcessResult result = process_message(ctx, buffer, (size_t)received, response, sizeof(response));
 
-            if (result.status == PROCESS_DROP || result.response_len == 0) {
+            if (result.status == PROCESS_DROP) {
                 continue;
             }
 
-            // Send response from the same UDP socket
-            ssize_t sent = sendto(fd, response, result.response_len, 0, (struct sockaddr *)&client, client_len);
-
-            if (sent < 0) {
-                perror("sendto");
+            if (result.status == PROCESS_FORWARD) {
+                if (!forwarder_start(forwarder, buffer, (size_t)received, &target)) {
+                    dns_send_servfail(&target, buffer, (size_t)received);
+                }
+                continue;
             }
-            else if (result.response_len != (size_t)sent) {
-                fprintf(stderr, "Incomplete UDP response\n");
+
+            if (result.status == PROCESS_READY && result.response_len > 0) {
+                if (!reply_send(&target, response, result.response_len)) {
+                    fprintf(stderr, "Cannot send DNS response\n");
+                }
             }
 
         }
     }
     
+    // TODO: forwarder_destroy
     close(epfd);
     return;
 }

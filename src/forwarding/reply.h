@@ -2,6 +2,12 @@
 #define REPLY_H
 
 #include <sys/socket.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
+
+#include "dns_parsing.h"
+#include "dns_response.h"
 
 typedef enum {
     REPLY_UDP,
@@ -27,5 +33,10 @@ typedef enum {
 typedef struct {
     TagKind kind;
 } EpollTag;
+
+bool dns_send_servfail(ReplyTarget *target, uint8_t *request, size_t received);
+
+bool reply_send(const ReplyTarget *target, const uint8_t *response, size_t response_len);
+
 
 #endif
