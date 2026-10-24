@@ -6,6 +6,7 @@
 #include <sys/types.h>
 #include <errno.h>
 #include <unistd.h>
+#include <time.h>
 
 
 
@@ -17,5 +18,7 @@ typedef enum {
 } ReadResult;
 
 ReadResult read_fill(int fd, uint8_t *buffer, size_t wanted, size_t *received);
+
+uint64_t monotonic_time_ms(void);
 
 #endif

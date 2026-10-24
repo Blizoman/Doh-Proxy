@@ -15,17 +15,19 @@ void server_run(ServerContext *ctx) {
         close(epfd);
         return;
     }
-
     ctx->forwarder = forwarder;
     ctx->epoll_fd = epfd;
 
+    TcpServer *tcp = tcp_create();
+    if (tcp == NULL) {
+        fprintf(stderr, "Cannot initialize TCP server\n");
+        forwarder_destroy(forwarder);
+        close(epfd);
+        return;
+    }
+
     for (size_t idx = 0; idx < ctx->sockets->count; idx++) {
         SocketInfo *sock = &ctx->sockets->items[idx];
-
-        // RN only UDP
-        if (sock->type != SOCK_DGRAM) {
-            continue;
-        }
 
         struct epoll_event event = {
             .events = EPOLLIN,
@@ -35,6 +37,7 @@ void server_run(ServerContext *ctx) {
         if (epoll_ctl(epfd, EPOLL_CTL_ADD, sock->fd, &event) == -1) {
             perror("epoll_ctl");
             forwarder_destroy(forwarder);
+            tcp_destroy(tcp, epfd);
             close(epfd);
             return;
         }
@@ -46,6 +49,7 @@ void server_run(ServerContext *ctx) {
     if (install_signal_handlers() != 0) {
         fprintf(stderr, "Cannot install signal handlers\n");
         forwarder_destroy(forwarder);
+        tcp_destroy(tcp, epfd);
         close(epfd);
         return;
     }
@@ -79,12 +83,12 @@ void server_run(ServerContext *ctx) {
                         udp_on_readable(ctx, sock);
                     }
                     else if (sock->type == SOCK_STREAM) {
-                        // TODO: TCP listener- tcp_on_accept() 
+                        tcp_on_accept(tcp, epfd, sock->fd);
                     }
                     break;
                 }
                 case TAG_TCP: {
-                    // TODO: TCP connection events
+                    tcp_on_event(tcp, epfd, (TcpConn *)tag, events[idx].events);
                     break;
                 }
                 default: {
@@ -95,6 +99,7 @@ void server_run(ServerContext *ctx) {
     }
     
     forwarder_destroy(forwarder);
+    tcp_destroy(tcp, epfd);
     close(epfd);
     return;
 }

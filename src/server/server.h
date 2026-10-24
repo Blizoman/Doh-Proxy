@@ -15,6 +15,7 @@
 #include "forwarding.h"
 #include "signals.h"
 #include "logger.h"
+#include "tcp.h"
 
 
 typedef struct {
