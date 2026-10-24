@@ -232,7 +232,7 @@ static void forward_finish(Forwarder *forwarder, PendingRequest *slot, bool succ
 
 void forwarder_on_event(Forwarder *forwarder, EpollTag *tag, uint32_t events) {
     if (forwarder == NULL || tag == NULL || events == 0) {
-        return; //TODO: err
+        return;
     }
 
     PendingRequest *slot = (PendingRequest *)tag;
@@ -240,21 +240,14 @@ void forwarder_on_event(Forwarder *forwarder, EpollTag *tag, uint32_t events) {
         return;
     }
 
-    while (slot->header_got < sizeof(slot->header)){
-        ssize_t cur_load = read(slot->pipe_fd, slot->header + slot->header_got, sizeof(slot->header) - slot->header_got);
-        if (cur_load > 0){
-            slot->header_got+=(size_t)cur_load;
-        }
-        else if(cur_load == -1 && errno == EINTR) {
-            continue;
-        }
-        else if(cur_load == -1 && errno == EAGAIN) {
-            return;
-        }
-        else {
-            forward_finish(forwarder, slot, false);
-            return;
-        }
+    ReadResult result = read_fill(slot->pipe_fd, slot->header, sizeof(slot->header), &slot->header_got);
+    if (result == READ_AGAIN) {
+        return;
+    }
+
+    if (result != READ_DONE) {
+        forward_finish(forwarder, slot, false);
+        return;
     }
 
     if (slot->response == NULL) {
@@ -271,21 +264,14 @@ void forwarder_on_event(Forwarder *forwarder, EpollTag *tag, uint32_t events) {
         }
     }
 
-    while (slot->received < slot->response_len) {
-        ssize_t cur_load = read(slot->pipe_fd, slot->response + slot->received, slot->response_len - slot->received);
-        if (cur_load > 0){
-            slot->received += (size_t)cur_load;
-        }
-        else if(cur_load == -1 && errno == EINTR) {
-            continue;
-        }
-        else if(cur_load == -1 && errno == EAGAIN) {
-            return;
-        }
-        else {
-            forward_finish(forwarder, slot, false);
-            return;
-        }
+    ReadResult body_result = read_fill(slot->pipe_fd, slot->response, slot->response_len, &slot->received);
+    if (body_result == READ_AGAIN) {
+        return;
+    }
+
+    if (body_result != READ_DONE) {
+        forward_finish(forwarder, slot, false);
+        return;
     }
     forward_finish(forwarder, slot, true);
 }

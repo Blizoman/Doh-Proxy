@@ -18,6 +18,7 @@
 #include "reply.h"
 #include "dns_response.h"
 #include "logger.h"
+#include "io.h"
 
 
 typedef struct {
