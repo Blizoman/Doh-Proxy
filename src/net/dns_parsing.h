@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <string.h>
 
+
 typedef enum {
     DNS_VALID,  // HEAD OK   -> continue
     DNS_DROP,   // QR=1      -> drop message

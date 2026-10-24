@@ -208,6 +208,10 @@ static void forward_finish(Forwarder *forwarder, PendingRequest *slot, bool succ
     }
     else {          // Send DoH response
         reply_send(&slot->target, slot->response, slot->response_len);
+        DNSQuery query;
+        if (dns_validate_query(slot->request, slot->request_len, &query) == DNS_VALID) {
+            log_message(&slot->target, &query, VERDICT_FORWARDED, slot->response[3] & 0x0F);
+        }
     }
 
     kill(slot->pid, SIGKILL);
@@ -286,10 +290,27 @@ void forwarder_on_event(Forwarder *forwarder, EpollTag *tag, uint32_t events) {
     forward_finish(forwarder, slot, true);
 }
 
-int forwarder_timeout_ms(Forwarder *forwarder);
+// TODO: timeouts ? 
+//int forwarder_timeout_ms(Forwarder *forwarder);
 
-void forwarder_expire(Forwarder *forwarder);
+//void forwarder_expire(Forwarder *forwarder);
 
-void forwarder_shutdown(Forwarder *forwarder);
+void forwarder_shutdown(Forwarder *forwarder) {
+    if (forwarder != NULL) {
+        for (size_t idx = 0; idx < forwarder->max_pending; idx++) {
+            PendingRequest *slot = &forwarder->pending[idx];
+    
+            if (slot->active) {
+                forward_finish(forwarder, slot, false);
+            }
+        }  
+    }
+}
 
-void forwarder_destroy(Forwarder *forwarder);
+void forwarder_destroy(Forwarder *forwarder) {
+    if (forwarder != NULL) {
+        forwarder_shutdown(forwarder);
+        free(forwarder->pending);
+        free(forwarder);
+    }
+}

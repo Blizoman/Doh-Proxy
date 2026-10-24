@@ -10,9 +10,12 @@ static ProcessResult process_message(ServerContext *ctx, const uint8_t *request,
     // Validate DNS query (1.-8. steps)
     DNSQuery query;
     DNSValidation result = dns_validate_query(request, request_len, &query);
+    out.query = query;
+    out.verdict = VERDICT_INVALID;
 
 
     if (result == DNS_DROP) {
+        out.verdict = VERDICT_DROPPED;
         return out;
     }
 
@@ -36,14 +39,17 @@ static ProcessResult process_message(ServerContext *ctx, const uint8_t *request,
             if (out.response_len > 0) {
                 out.status = PROCESS_READY;
                 out.rcode = (uint8_t)((response[3]) & 0x0F);
+                out.verdict = VERDICT_LOCAL;
             }
             return out;
         }
         else if (block_lookup(ctx->block_root, &query.question)) {
             rcode = RCODE_NXDOMAIN;
+            out.verdict = VERDICT_BLOCKED;
         }
         else {
             out.status = PROCESS_FORWARD;
+            out.verdict = VERDICT_FORWARDED;
             return out;
         }
     }
@@ -88,6 +94,7 @@ void server_run(ServerContext *ctx) {
 
         if (epoll_ctl(epfd, EPOLL_CTL_ADD, sock->fd, &event) == -1) {
             perror("epoll_ctl");
+            forwarder_destroy(forwarder);
             close(epfd);
             return;
         }
@@ -95,14 +102,21 @@ void server_run(ServerContext *ctx) {
 
     // Write out listnening sockets
     sockets_print_listening(ctx->sockets);
+    // Signal init
+    if (install_signal_handlers() != 0) {
+        fprintf(stderr, "Cannot install signal handlers\n");
+        forwarder_destroy(forwarder);
+        close(epfd);
+        return;
+    }
     
     struct epoll_event events[16];
     uint8_t buffer[65535];    // Buff for DNS message
     uint8_t response[65535];  
     
-    while (1) {
+    while (!stop_requested) {
         // Block until smth rdy - otherwise return number of awailable fd`s
-        int ready = epoll_wait(epfd, events, 16, -1);
+        int ready = epoll_wait(epfd, events, 16, 100); //maximum 100ms of waiting
         if (ready < 0) {
             if (errno == EINTR) { // TODO: priznak ukoncenia
                 continue;
@@ -112,10 +126,10 @@ void server_run(ServerContext *ctx) {
             }
         }
 
-        for (int i = 0; i < ready; i++) {
-            EpollTag *tag = events[i].data.ptr;
+        for (int idx = 0; idx < ready && !stop_requested; idx++) {
+            EpollTag *tag = events[idx].data.ptr;
             if(tag->kind == TAG_FORWARD) {
-                forwarder_on_event(forwarder, tag, events[i].events);
+                forwarder_on_event(forwarder, tag, events[idx].events);
                 continue;
             }
             if(tag->kind != TAG_LISTENER) {
@@ -146,8 +160,23 @@ void server_run(ServerContext *ctx) {
             };
 
             ProcessResult result = process_message(ctx, buffer, (size_t)received, response, sizeof(response));
+            target.has_opt = result.query.has_opt;
+            target.udp_limit = 512;
+
+            if (target.has_opt) {
+                target.udp_limit = result.query.udp_size;
+
+                if (target.udp_limit < 512) {
+                    target.udp_limit = 512;
+                }
+                if (target.udp_limit > 1232) {
+                    target.udp_limit = 1232;
+                }
+            }
+
 
             if (result.status == PROCESS_DROP) {
+                log_message(&target, &result.query, VERDICT_DROPPED, -1);
                 continue;
             }
 
@@ -162,12 +191,13 @@ void server_run(ServerContext *ctx) {
                 if (!reply_send(&target, response, result.response_len)) {
                     fprintf(stderr, "Cannot send DNS response\n");
                 }
+                log_message(&target, &result.query, result.verdict, result.rcode);
             }
 
         }
     }
     
-    // TODO: forwarder_destroy
+    forwarder_destroy(forwarder);
     close(epfd);
     return;
 }

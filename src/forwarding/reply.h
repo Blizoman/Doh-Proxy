@@ -15,6 +15,9 @@ typedef enum {
 } ReplyKind;
 
 typedef struct {
+    size_t udp_limit;
+    bool has_opt;
+
     ReplyKind kind;
     int fd;
 

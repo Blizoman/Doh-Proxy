@@ -13,6 +13,8 @@
 #include "zone_lookup.h"
 #include "zone_answer.h"
 #include "forwarding.h"
+#include "signals.h"
+#include "logger.h"
 
 typedef enum {
     PROCESS_DROP,
@@ -24,6 +26,8 @@ typedef struct {
     ProcessStatus status;
     size_t response_len;
     uint8_t rcode;
+    Verdict verdict;
+    DNSQuery query;
 } ProcessResult;
 
 typedef struct {

@@ -4,14 +4,14 @@
 CC = gcc
 CFLAGS = -std=c17 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -Werror
 LDFLAGS = -lcurl -lssl -lcrypto  
-INCLUDES = -Isrc -Isrc/cli -Isrc/trie -Isrc/parsers -Isrc/net -Isrc/forwarding
+INCLUDES = -Isrc -Isrc/cli -Isrc/trie -Isrc/parsers -Isrc/net -Isrc/forwarding -Isrc/logger
 
 ###---###---###---###---###---###---###
 EXECUTABLE = isa-dnsproxy
 
 ###---###---###---###---###---###---###
-SOURCES = $(wildcard src/*.c src/cli/*.c src/trie/*.c src/parsers/*.c src/net/*.c src/forwarding/*.c)
-HEADERS = $(wildcard src/*.h src/cli/*.h src/trie/*.h src/parsers/*.h src/net/*.h src/forwarding/*.h)
+SOURCES = $(wildcard src/*.c src/cli/*.c src/trie/*.c src/parsers/*.c src/net/*.c src/forwarding/*.c src/logger/*.c)
+HEADERS = $(wildcard src/*.h src/cli/*.h src/trie/*.h src/parsers/*.h src/net/*.h src/forwarding/*.h src/logger/*.h)
 OBJECTS = $(SOURCES:.c=.o)
 
 ###---###---###---###---###---###---###

@@ -11,10 +11,13 @@
 #include <signal.h>
 #include <sys/epoll.h>
 #include <fcntl.h>
+#include <time.h>
+#include <limits.h>
 
 #include "doh.h"
 #include "reply.h"
 #include "dns_response.h"
+#include "logger.h"
 
 
 typedef struct {
@@ -53,9 +56,9 @@ bool forwarder_start(Forwarder *forwarder, const uint8_t *request, size_t reques
 
 void forwarder_on_event(Forwarder *forwarder, EpollTag *tag, uint32_t events);
 
-int forwarder_timeout_ms(Forwarder *forwarder);
+//int forwarder_timeout_ms(Forwarder *forwarder);
 
-void forwarder_expire(Forwarder *forwarder);
+//void forwarder_expire(Forwarder *forwarder);
 
 void forwarder_shutdown(Forwarder *forwarder);
 
