@@ -50,7 +50,7 @@ static size_t reply_build_truncated(const uint8_t *response, size_t response_len
     return truncated_len;
 }
 
-bool dns_send_servfail(ReplyTarget *target, uint8_t *request, size_t received) {
+bool dns_send_servfail(ReplyTarget *target, const uint8_t *request, size_t received) {
     if (target == NULL || request == NULL) {
         return false;
     }
