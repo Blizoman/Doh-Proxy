@@ -9,6 +9,7 @@
 #include "dns_parsing.h"
 #include "dns_response.h"
 
+
 typedef enum {
     REPLY_UDP,
     REPLY_TCP
@@ -25,6 +26,7 @@ typedef struct {
     socklen_t client_len;
 
     void *conn;
+    int epoll_fd;
 } ReplyTarget;
 
 typedef enum {

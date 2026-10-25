@@ -1,5 +1,6 @@
 #include "server.h"
 #include "udp.h"
+#include "tcp.h"
 
 void server_run(ServerContext *ctx) {
     // Create list of followed fd`s
@@ -36,8 +37,8 @@ void server_run(ServerContext *ctx) {
 
         if (epoll_ctl(epfd, EPOLL_CTL_ADD, sock->fd, &event) == -1) {
             perror("epoll_ctl");
+            tcp_destroy(tcp, epfd, forwarder);
             forwarder_destroy(forwarder);
-            tcp_destroy(tcp, epfd);
             close(epfd);
             return;
         }
@@ -48,8 +49,8 @@ void server_run(ServerContext *ctx) {
     // Signal init
     if (install_signal_handlers() != 0) {
         fprintf(stderr, "Cannot install signal handlers\n");
+        tcp_destroy(tcp, epfd, forwarder);
         forwarder_destroy(forwarder);
-        tcp_destroy(tcp, epfd);
         close(epfd);
         return;
     }
@@ -88,7 +89,7 @@ void server_run(ServerContext *ctx) {
                     break;
                 }
                 case TAG_TCP: {
-                    tcp_on_event(tcp, epfd, (TcpConn *)tag, events[idx].events);
+                    tcp_on_event(ctx, tcp, (TcpConn *)tag, events[idx].events);
                     break;
                 }
                 default: {
@@ -96,10 +97,14 @@ void server_run(ServerContext *ctx) {
                 }
             }
         }
+
+        tcp_expire_idle(tcp, epfd, forwarder);
     }
     
+    forwarder_shutdown(forwarder);
+    tcp_flush_shutdown(tcp, forwarder->epoll_fd);
+    tcp_destroy(tcp, epfd, forwarder);
     forwarder_destroy(forwarder);
-    tcp_destroy(tcp, epfd);
     close(epfd);
     return;
 }

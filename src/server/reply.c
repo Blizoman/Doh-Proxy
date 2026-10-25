@@ -1,5 +1,6 @@
 #include "reply.h"
 #include "logger.h"
+#include "tcp.h"
 
 static size_t reply_build_truncated(const uint8_t *response, size_t response_len, bool has_opt,
                                     uint8_t *output, size_t capacity) {
@@ -77,28 +78,33 @@ bool reply_send(const ReplyTarget *target, const uint8_t *response, size_t respo
     if (target == NULL || response == NULL) {
         return false;
     }
-    if (target->kind != REPLY_UDP) {    // TODO: tcp
-        return false;
-    }
-    uint8_t truncated[300];
-    const uint8_t *data = response;
-    size_t length = response_len;
 
-    if (response_len > target->udp_limit) { // TC reponse
-        length = reply_build_truncated(response, response_len,
-                                       target->has_opt, truncated, sizeof(truncated));
+    switch (target->kind) {
+        case REPLY_TCP: {
+            if (target->conn == NULL) {
+                return false;
+            }
+            return tcp_conn_send((TcpConn *)target->conn, target->epoll_fd, response, response_len);
+        }
+        case REPLY_UDP: { // TODO: mby solo fun() pre truncated ? 
+            uint8_t truncated[300];
+            const uint8_t *data = response;
+            size_t length = response_len;
 
-        if (length == 0 || length > target->udp_limit) {
+            if (response_len > target->udp_limit) {
+                length = reply_build_truncated(response, response_len, target->has_opt, truncated, sizeof(truncated));
+                if (length == 0 || length > target->udp_limit) {
+                    return false;
+                }
+                data = truncated;
+            }
+
+            ssize_t sent = sendto(target->fd, data, length, 0, (struct sockaddr *)&target->client,
+                                  target->client_len);
+            return sent >= 0 && (size_t)sent == length;
+        }
+        default: {
             return false;
         }
-
-        data = truncated;
     }
-    ssize_t sent = sendto(target->fd, data, length, 0, (struct sockaddr *)&target->client, target->client_len);
-    
-    if (sent < 0 || (size_t)sent != length) {
-        return false;
-    }
-    
-    return true;
 }

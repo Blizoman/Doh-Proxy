@@ -7,9 +7,13 @@
 #include <stdint.h>
 #include <fcntl.h>
 #include <sys/epoll.h>
+#include <poll.h>
 
 #include "reply.h"
 #include "io.h"
+#include "message.h"
+#include "server.h"
+
 
 #define MAX_TCP_CONNS 128
 
@@ -50,10 +54,22 @@ TcpServer *tcp_create(void);
 
 void tcp_on_accept(TcpServer *tcp, int epoll_fd, int listener_fd);
 
-void tcp_close(TcpServer *tcp, int epoll_fd, TcpConn *conn);
+void tcp_close(TcpServer *tcp, int epoll_fd, TcpConn *conn, Forwarder *forwarder);
 
-void tcp_destroy(TcpServer *tcp, int epoll_fd);
+void tcp_destroy(TcpServer *tcp, int epoll_fd, Forwarder *forwarder);
 
-void tcp_on_event(TcpServer *tcp, int epoll_fd, TcpConn *conn, uint32_t events);
+void tcp_on_event(ServerContext *ctx, TcpServer *tcp, TcpConn *conn, uint32_t events);
+
+bool tcp_conn_send(TcpConn *conn, int epoll_fd, const uint8_t *response, size_t response_len);
+
+bool tcp_flush(TcpConn *conn, int epoll_fd);
+
+void tcp_flush_shutdown(TcpServer *tcp, int epoll_fd);
+
+void forwarder_detach_conn(Forwarder *forwarder, void *conn);
+
+bool forwarder_has_pending_for(Forwarder *forwarder, void *conn);
+
+void tcp_expire_idle(TcpServer *tcp, int epoll_fd, Forwarder *forwarder);
 
 #endif
