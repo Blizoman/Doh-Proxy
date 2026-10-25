@@ -1,33 +1,40 @@
+/**
+ * @file        zone_list.c
+ * @brief       DNS zone file loading implementation
+ * @author      Andrej Bližnák (xblizna00)
+ * @date        25.10.2026
+ * @details     Reads DNS zone files, processes $ORIGIN and $TTL
+ *              directives, and delegates resource record parsing.
+ */
+
 #include "zone_list.h"
 
-void load_zonelist(TrieNode *root, char *filepath) {
+void load_zonelist(TrieNode *root, const char *filepath) {
+    //-- Init Context and set filepath and root node
     ZoneParseContext ctx = {0};
     ctx.filepath = filepath;
     ctx.root = root;
 
-
+    //- Get file for reading
     FILE* fptr = fopen(filepath, "r");
     if (fptr == NULL) {
-         fail(filepath, 0, "Cannot open zone file!");
+        fail(filepath, 0, "Cannot open zone file!");
     }
 
+    //- set buffer for 'getline()' 
     char *line = NULL;
     size_t size = 0;
-
     while(getline(&line, &size,  fptr) != -1) {
         ctx.line_num++;
-        // remove \n\r from line
+        // Strip the line ending before tokenization
         line[strcspn(line, "\n\r")] = '\0'; 
-
         // Remove all following ';' sign
         char *errase = strchr(line, ';'); 
         if (errase != NULL) {
             *errase = '\0';
         }
-
         // Leading whitepsace detector
         bool has_owner_prefix = !isspace(line[0]) && line[0] != '\0';
-
         // Tokenize by \t 
         char *saveptr = NULL;
         char *token = strtok_r(line, " \t", &saveptr);
@@ -35,7 +42,7 @@ void load_zonelist(TrieNode *root, char *filepath) {
             continue;
         }
 
-        // First must be $ORIGIN
+        //-- $ORIGIN is optional, but may appear only once before records
         if (strcmp("$ORIGIN", token) == 0) { 
             if (ctx.seen_record) {
                 fail(ctx.filepath, ctx.line_num, "$ORIGIN after first record!");
@@ -53,11 +60,9 @@ void load_zonelist(TrieNode *root, char *filepath) {
             if (!is_token_valid(token)) {
                 fail(ctx.filepath, ctx.line_num, "Invalid origin!");
             }
-            // Exactly no tokens leading ORIGIN
             if (strtok_r(NULL, " \t", &saveptr) != NULL) {
                 fail(ctx.filepath, ctx.line_num, "Too many $ORIGIN arguments!");
             }
-            // setter
             set_zone_origin(&ctx, token);
         }
         else if (strcmp("$TTL", token) == 0) { 
@@ -65,15 +70,13 @@ void load_zonelist(TrieNode *root, char *filepath) {
             if (token == NULL) {
                 fail(filepath, ctx.line_num, "$TTL missing value!");
             }
-            if (!is_ttl_format(token)) {
+            if (!is_decimal_number(token)) {
                 fail(filepath, ctx.line_num, "Invalid TTL!");
             }
-
             // Exactly no tokens leading TTL
             if (strtok_r(NULL, " \t", &saveptr) != NULL) {
                 fail(ctx.filepath, ctx.line_num, "Too many $TTL arguments!");
             }
-
             // Cast recast into uint32
             ctx.default_ttl = converter(token, ctx.filepath, ctx.line_num, MAX_SINT);
             ctx.has_default_ttl = true;
