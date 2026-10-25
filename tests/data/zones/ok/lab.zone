@@ -1,0 +1,4 @@
+$ORIGIN lab.home.lan.
+$TTL 100
+@    IN SOA nsl admin 1 7200 3600 1209600 50
+host IN A 10.9.9.9

@@ -1,0 +1,26 @@
+$ORIGIN home.lan.
+$TTL 300
+@       IN SOA ns1 admin 1 7200 3600 1209600 600
+@       IN NS  ns1
+@       IN MX  10 ns1
+ns1     IN A   10.0.0.1
+txt     IN TXT hello
+a       IN CNAME b
+b       IN CNAME c
+c       IN A 10.0.0.3
+x       IN CNAME y
+y       IN CNAME x
+ext     IN CNAME www.example.com.
+c1      IN CNAME c2
+c2      IN CNAME c3
+c3      IN CNAME c4
+c4      IN CNAME c5
+c5      IN CNAME c6
+c6      IN CNAME c7
+c7      IN CNAME c8
+c8      IN CNAME c9
+c9      IN CNAME c
+toomissing IN CNAME missing
+tonodata   IN CNAME ns1
+cross      IN CNAME host.lab.home.lan.
+crossbad   IN CNAME nope.lab.home.lan.

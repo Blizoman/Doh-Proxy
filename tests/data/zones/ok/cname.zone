@@ -1,0 +1,58 @@
+; Zone used by tests/test_cname.c (assignment.md, CNAME chains). Apex: cname.lan.
+; The SOA minimum (900) is lower than the zone TTL so that the TTL of a negative answer is visible.
+$ORIGIN cname.lan.
+$TTL 3600
+@        IN SOA ns1 admin 1 7200 3600 1209600 900
+ns1      IN A     192.168.1.254
+
+; a plain alias
+media    IN CNAME nas
+nas      IN A     192.168.1.20
+nas      IN AAAA  fd00::20
+
+; three hops: a -> b -> c -> d (A)
+a        IN CNAME b
+b        IN CNAME c
+c        IN CNAME d
+d        IN A     192.168.1.50
+
+; the target exists, but has no record of the queried type
+tosolo   IN CNAME solo
+solo     IN A     192.168.1.30
+
+; the target does not exist
+tomissing IN CNAME missing
+
+; the target is outside every loaded zone
+outside  IN CNAME www.google.com.
+
+; a loop
+loop1    IN CNAME loop2
+loop2    IN CNAME loop1
+
+; the target lives in the nested zone sub.cname.lan.
+cross    IN CNAME host.sub.cname.lan.
+crossbad IN CNAME nope.sub.cname.lan.
+
+; exactly 8 hops: h1 -> h2 -> ... -> h8 -> h9 (A)
+h1 IN CNAME h2
+h2 IN CNAME h3
+h3 IN CNAME h4
+h4 IN CNAME h5
+h5 IN CNAME h6
+h6 IN CNAME h7
+h7 IN CNAME h8
+h8 IN CNAME h9
+h9 IN A 10.8.0.9
+
+; 9 hops: j1 -> j2 -> ... -> j9 -> j10 (A); the ninth hop must NOT be followed
+j1 IN CNAME j2
+j2 IN CNAME j3
+j3 IN CNAME j4
+j4 IN CNAME j5
+j5 IN CNAME j6
+j6 IN CNAME j7
+j7 IN CNAME j8
+j8 IN CNAME j9
+j9 IN CNAME j10
+j10 IN A 10.9.0.10

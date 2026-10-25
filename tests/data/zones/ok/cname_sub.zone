@@ -1,0 +1,5 @@
+; Nested zone of cname.zone. Different SOA minimum (77) and TTL (100) than the parent.
+$ORIGIN sub.cname.lan.
+$TTL 100
+@        IN SOA ns1 admin 1 7200 3600 1209600 77
+host     IN A    10.9.9.9

@@ -1,0 +1,3 @@
+# zona ma prednost pred blocklistom
+ns1.home.lan
+ads.example.com

@@ -1,0 +1,19 @@
+; Zone used by tests/test_zone.c (assignment.md, "Zones"). Apex: home.lan.
+$ORIGIN home.lan.
+$TTL 3600
+@         IN SOA ns1 admin 1 7200 3600 1209600 3600
+@         IN NS  ns1
+@         IN MX  10 mail
+ns1       IN A   192.168.1.254
+mail      IN A   192.168.1.25
+router    IN A   192.168.1.1
+router    IN A   192.168.1.2
+router    IN AAAA fd00::1
+www       IN CNAME router
+; "office" owns no record, it only exists as an ancestor of server.office
+server.office IN A 192.168.1.10
+; an NS record below the apex is an ordinary record (no delegation)
+delegated        IN NS ns2.home.lan.
+server.delegated IN A  192.168.1.20
+; a registered but unsupported type is skipped with a warning, its owner still exists
+notes     IN TXT hello

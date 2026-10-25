@@ -1,0 +1,5 @@
+; Nested zone under home.lan. (the longest apex wins). SOA minimum 120 tells its SOA from the parent's.
+$ORIGIN lab.home.lan.
+$TTL 600
+@         IN SOA ns1 admin 1 7200 3600 1209600 120
+server    IN A   192.168.2.10
