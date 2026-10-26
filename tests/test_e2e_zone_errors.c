@@ -101,6 +101,13 @@ REJECT(different_ttls_in_one_rrset, 5, HEAD "router 100 IN A 10.0.0.1\nrouter 20
 REJECT(cname_after_another_type,    5, HEAD "media IN A 10.0.0.1\nmedia IN CNAME nas\n")
 REJECT(another_type_after_cname,    5, HEAD "media IN CNAME nas\nmedia IN A 10.0.0.1\n")
 
+/* ---- current behaviour (NOT a requirement of the assignment) -------------------------------- */
+
+/* The assignment does not say that \v or \f separate fields in a zone file. The parser separates
+ * fields by space and tab only, so this line is one unknown token. Documented, not demanded. */
+REJECT(vertical_tab_and_form_feed_are_not_field_separators_currently, 4,
+       HEAD "router\vIN\fA\v192.168.1.1\n")
+
 SUITE(soa_errors) {
     RUN_TEST(zone_without_soa);
     RUN_TEST(zone_with_two_soa);
@@ -119,6 +126,10 @@ SUITE(record_form_errors) {
     RUN_TEST(first_record_without_owner);
     RUN_TEST(record_without_ttl_and_without_default_ttl);
     RUN_TEST(ttl_with_unit_suffix);
+}
+
+SUITE(current_behaviour) {
+    RUN_TEST(vertical_tab_and_form_feed_are_not_field_separators_currently);
 }
 
 SUITE(directive_errors) {
@@ -157,6 +168,7 @@ int main(int argc, char **argv) {
     GREATEST_MAIN_BEGIN();
     RUN_SUITE(soa_errors);
     RUN_SUITE(record_form_errors);
+    RUN_SUITE(current_behaviour);
     RUN_SUITE(directive_errors);
     RUN_SUITE(rdata_errors);
     RUN_SUITE(range_errors);

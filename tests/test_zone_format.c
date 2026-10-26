@@ -260,11 +260,98 @@ SUITE(record_form) {
     RUN_TEST(comments_blank_lines_and_crlf_are_ignored);
 }
 
+/* Tabs and runs of blanks separate the fields everywhere: directives, owner, ttl, class, type, rdata. */
+TEST tabs_and_runs_of_blanks_separate_fields(void) {
+    tz_init1(&env,
+        "$ORIGIN\thome.lan.\n$TTL \t 3600\n"
+        "@\tIN\tSOA\tns1\t admin \t1\t7200  3600\t1209600 900\n"
+        "router\t\t300\t \tIN\tA\t192.168.1.1\n"
+        "@  \t MX\t10 \tmail\n");
+    tz_ask(&env, "router.home.lan", T_A);
+    ASSERT(has("router.home.lan.", T_A, "192.168.1.1"));
+    ASSERT_EQ_FMT(300L, tz_answer_ttl(&env, T_A), "%ld");
+    tz_ask(&env, "home.lan", T_MX);
+    ASSERT(has("home.lan.", T_MX, "10 mail.home.lan."));
+    tz_free(&env);
+    PASS();
+}
+
+/* A line that starts with blanks repeats the owner; blank-only lines and indented comments do not. */
+TEST indented_lines_repeat_the_owner(void) {
+    tz_init1(&env,
+        "$ORIGIN home.lan.\n$TTL 3600\n"
+        "@ IN SOA ns1 admin 1 7200 3600 1209600 900\n"
+        "host A 10.0.0.1\n"
+        "  \t \n"                                          /* blanks only: no record */
+        " A 10.0.0.2\n"                                     /* one space */
+        "\t\tA 10.0.0.3\n"                                  /* tabs */
+        " \t ; indented comment\n"
+        "\t IN AAAA fd00::1\n"
+        "other A 10.0.0.9\n");
+    tz_ask(&env, "host.home.lan", T_A);
+    ASSERT_EQ_FMT((size_t)3, env.view.an_count, "%zu");
+    ASSERT(has("host.home.lan.", T_A, "10.0.0.1"));
+    ASSERT(has("host.home.lan.", T_A, "10.0.0.2"));
+    ASSERT(has("host.home.lan.", T_A, "10.0.0.3"));
+    tz_ask(&env, "host.home.lan", T_AAAA);
+    ASSERT(has("host.home.lan.", T_AAAA, "fd00::1"));
+    tz_ask(&env, "other.home.lan", T_A);
+    ASSERT_EQ_FMT((size_t)1, env.view.an_count, "%zu");
+    tz_free(&env);
+    PASS();
+}
+
+/* `;` cuts the line wherever it is: touching rdata, glued to a name, or in the middle of a comment. */
+TEST comment_may_touch_the_record_and_contains_anything(void) {
+    tz_init1(&env,
+        "$ORIGIN home.lan.;origin\n$TTL 3600;ttl\n"
+        "@ IN SOA ns1 admin 1 7200 3600 1209600 900;soa\n"
+        ";router IN A 10.0.0.99\n"
+        "router IN A 10.0.0.1;no space ; second ; third\n"
+        "alias IN CNAME router;nas IN A 10.0.0.5\n");
+    tz_ask(&env, "router.home.lan", T_A);
+    ASSERT_EQ_FMT((size_t)1, env.view.an_count, "%zu");
+    ASSERT(has("router.home.lan.", T_A, "10.0.0.1"));
+    tz_ask(&env, "alias.home.lan", T_A);
+    ASSERT(has("alias.home.lan.", T_CNAME, "router.home.lan."));
+    tz_ask(&env, "nas.home.lan", T_A);
+    ASSERT_EQ_FMT(RCODE_NXDOMAIN, env.view.rcode, "%d");        /* the commented record does not exist */
+    tz_free(&env);
+    PASS();
+}
+
+/* A whole file with CRLF, including continuation lines, a blank CRLF line and no newline at the end. */
+TEST crlf_file_with_continuation_and_no_final_newline(void) {
+    tz_init1(&env,
+        "$ORIGIN home.lan.\r\n$TTL 3600\r\n"
+        "@ IN SOA ns1 admin 1 7200 3600 1209600 900\r\n"
+        "\r\n"
+        "host A 10.0.0.1\r\n"
+        "     A 10.0.0.2\r\n"
+        "\t\r\n"
+        "last A 10.0.0.7");                                   /* no \n at all */
+    tz_ask(&env, "host.home.lan", T_A);
+    ASSERT_EQ_FMT((size_t)2, env.view.an_count, "%zu");
+    ASSERT(has("host.home.lan.", T_A, "10.0.0.2"));
+    tz_ask(&env, "last.home.lan", T_A);
+    ASSERT(has("last.home.lan.", T_A, "10.0.0.7"));
+    tz_free(&env);
+    PASS();
+}
+
+SUITE(whitespace_and_comments) {
+    RUN_TEST(tabs_and_runs_of_blanks_separate_fields);
+    RUN_TEST(indented_lines_repeat_the_owner);
+    RUN_TEST(comment_may_touch_the_record_and_contains_anything);
+    RUN_TEST(crlf_file_with_continuation_and_no_final_newline);
+}
+
 GREATEST_MAIN_DEFS();
 
 int main(int argc, char **argv) {
     GREATEST_MAIN_BEGIN();
     RUN_SUITE(origin_and_ttl);
     RUN_SUITE(record_form);
+    RUN_SUITE(whitespace_and_comments);
     GREATEST_MAIN_END();
 }

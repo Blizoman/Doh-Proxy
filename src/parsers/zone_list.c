@@ -28,6 +28,7 @@ void load_zonelist(TrieNode *root, const char *filepath) {
         ctx.line_num++;
         // Strip the line ending before tokenization
         line[strcspn(line, "\n\r")] = '\0'; 
+
         // Remove all following ';' sign
         char *errase = strchr(line, ';'); 
         if (errase != NULL) {
@@ -84,6 +85,15 @@ void load_zonelist(TrieNode *root, const char *filepath) {
         else{
             parse_zone_record(&ctx, token, has_owner_prefix, &saveptr);
         }
+    }
+    // Distinguish a read error from a normal end of file.
+    if (ferror(fptr)) {
+        free(ctx.last_owner);
+        free(ctx.current_origin);
+        free(ctx.origin_storage);
+        free(line);
+        fclose(fptr);
+        fail(filepath, 0, "Cannot read zone file!");
     }
 
     if (!ctx.seen_soa) {

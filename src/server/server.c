@@ -44,8 +44,6 @@ void server_run(ServerContext *ctx) {
         }
     }
 
-    // Write out listnening sockets
-    sockets_print_listening(ctx->sockets);
     // Signal init
     if (install_signal_handlers() != 0) {
         fprintf(stderr, "Cannot install signal handlers\n");
@@ -54,6 +52,8 @@ void server_run(ServerContext *ctx) {
         close(epfd);
         return;
     }
+    // Write out listnening sockets
+    sockets_print_listening(ctx->sockets);
     
     struct epoll_event events[16];
     
