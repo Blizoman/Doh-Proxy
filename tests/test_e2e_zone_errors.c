@@ -64,6 +64,8 @@ REJECT(soa_with_missing_fields,     3, "$ORIGIN home.lan.\n$TTL 3600\n@ IN SOA n
 REJECT(owner_outside_the_zone,      4, HEAD "router.other.lan. IN A 10.0.0.1\n")
 REJECT(fields_in_the_wrong_order,   4, HEAD "router IN 300 A 10.0.0.1\n")
 REJECT(unregistered_record_type,    4, HEAD "router IN MOJTYPE hello\n")
+REJECT(unregistered_type_in_lowercase, 4, HEAD "router IN mojtype hello\n")
+REJECT(generic_type_notation_is_not_a_mnemonic, 4, HEAD "router IN TYPE99999 hello\n")
 REJECT(first_record_without_owner,  1, "   IN A 10.0.0.1\n" HEAD)
 REJECT(record_without_ttl_and_without_default_ttl, 3, "$ORIGIN home.lan.\n"
        "@ 3600 IN SOA ns1 admin 1 7200 3600 1209600 900\nrouter IN A 10.0.0.1\n")
@@ -112,6 +114,8 @@ SUITE(record_form_errors) {
     RUN_TEST(owner_outside_the_zone);
     RUN_TEST(fields_in_the_wrong_order);
     RUN_TEST(unregistered_record_type);
+    RUN_TEST(unregistered_type_in_lowercase);
+    RUN_TEST(generic_type_notation_is_not_a_mnemonic);
     RUN_TEST(first_record_without_owner);
     RUN_TEST(record_without_ttl_and_without_default_ttl);
     RUN_TEST(ttl_with_unit_suffix);

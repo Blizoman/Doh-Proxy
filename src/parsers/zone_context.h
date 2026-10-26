@@ -18,7 +18,7 @@
 //============================================================
 #define MAX_SINT 2147483647 // Maximum TTL and SOA MINIMUM 
 #define MAX_UINT 4294967295 // Maximum value of SOA serial, refresh, retry and expire.
-#define MAX_DNS_LABELS 128
+#define DNS_LABEL_CAPACITY 128
 //============================================================
 /**
  * @brief Maintains parsing state for a single DNS zone file.
@@ -33,7 +33,7 @@ typedef struct {
     char *origin_storage;    // Copy of current_origin for work -> 'home.lan.'
     char *last_owner;        // Last known owner (eg.: last known current_origin)
                              // Pointers to origin_storage -> | [0] -> 'lan', [1] -> 'home' |
-    char *origin_labels[MAX_DNS_LABELS];
+    char *origin_labels[DNS_LABEL_CAPACITY];
     size_t origin_count;     // Number of labels in origin_labels
     //-- Zone storage and diagnostics
     TrieNode *root;          // Pointer to a root node

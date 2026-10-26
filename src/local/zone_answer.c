@@ -1,7 +1,22 @@
 #include "zone_answer.h"
 
+/**
+ * @brief Write matching resource record sets into the ANSWER section.
+ *
+ * Selects records according to QTYPE, or all supported record
+ * sets for ANY. Encodes each record using DNSWriter and updates
+ * the answer count.
+ *
+ * @param w DNS response writer.
+ * @param owner_wire Owner name in DNS wire format, if available.
+ * @param owner_len Length of the wire-format owner name.
+ * @param owner_text Textual owner name used for CNAME targets.
+ * @param data Zone records belonging to the owner.
+ * @param qtype Requested DNS record type.
+ */
 static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len, const char *owner_text, 
                         const ZoneData *data, uint16_t qtype) {
+    //============================================================
     // ANSWER - A records
     if (qtype == DNS_TYPE_A || qtype == DNS_TYPE_ANY) {
         const NameRecords *a = &data->a;
@@ -9,25 +24,25 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
         for (size_t i = 0; i < a->count; i++) {
             uint8_t ipv4[4];
 
-            // Convert text IPv4 address into 4 bytes
+            //- Convert text IPv4 address into 4 bytes
             if (inet_pton(AF_INET, a->names[i], ipv4) != 1) {
                 w->failed = true;
                 break;
             }
-            // Write record owner
+            //- Write record owner
             w_owner(w, owner_wire, owner_len, owner_text);
-            // Write TYPE, CLASS, TTL and reserve RDLENGTH
+            //- Write TYPE, CLASS, TTL and reserve RDLENGTH
             size_t len_pos = w_rr_begin(w, 1, a->ttl);
-            // Write IPv4 address as RDATA
+            //- Write IPv4 address as RDATA
             w_bytes(w, ipv4, sizeof(ipv4));
-            // Fill RDLENGTH
+            //- Fill RDLENGTH
             rr_commit(w, len_pos, &w->an);
             if (w->failed) {
                 break;
             }
         }
     }
-
+    //============================================================
     // ANSWER - AAAA records
     if (qtype == DNS_TYPE_AAAA || qtype == DNS_TYPE_ANY) {
         const NameRecords *aaaa = &data->aaaa;
@@ -53,7 +68,7 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
             }
         }
     }
-    
+    //============================================================
     // ANSWER - NS records
     if (qtype == DNS_TYPE_NS || qtype == DNS_TYPE_ANY) {
         const NameRecords *ns = &data->ns;
@@ -73,7 +88,7 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
             }
         }
     } 
-
+    //============================================================
     // ANSWER - MX records
     if (qtype == DNS_TYPE_MX || qtype == DNS_TYPE_ANY) {
 
@@ -93,7 +108,7 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
             }
         }
     }
-    
+    //============================================================
     // ANSWER - SOA records
     if (qtype == DNS_TYPE_SOA || qtype == DNS_TYPE_ANY) {
 
@@ -116,7 +131,7 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
             rr_commit(w, len_pos, &w->an);
         }
     }
-
+    //============================================================
     // ANSWER - CNAME records
     if (qtype == DNS_TYPE_CNAME || qtype == DNS_TYPE_ANY) {
 
@@ -134,6 +149,7 @@ static void add_rrsets(DNSWriter *w, const uint8_t *owner_wire, size_t owner_len
         }
     }
 }
+//============================================================
 
 static void write_soa_authority(DNSWriter *w, const TrieNode *apex) {
     if (apex != NULL && apex->zone_data != NULL) {
@@ -164,7 +180,7 @@ static void write_soa_authority(DNSWriter *w, const TrieNode *apex) {
         
     }
 }
-
+//============================================================
 
 static void follow_cname_chain(DNSWriter *w, const DNSQuery *query, TrieNode *zone_root, 
                                const ZoneLookupResult *zone, Outcome *out) {
@@ -250,6 +266,7 @@ static void follow_cname_chain(DNSWriter *w, const DNSQuery *query, TrieNode *zo
         out->add_soa = false;
     }
 }
+//============================================================
 
 size_t dns_build_local_response(const uint8_t *request, const DNSQuery *query, TrieNode *zone_root,
                                 const ZoneLookupResult *zone, uint8_t *response, size_t capacity) {
