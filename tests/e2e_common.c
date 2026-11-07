@@ -198,6 +198,26 @@ bool e2e_wait_for_text(E2EProxy *proxy, const char *needle, int timeout_ms) {
     return false;
 }
 
+bool e2e_wait_for_lines(E2EProxy *proxy, int lines, int timeout_ms) {
+    long deadline = now_ms() + timeout_ms;
+
+    do {
+        pump(proxy, 50);
+        int count = 0;
+        for (size_t i = 0; i < proxy->out_len; i++) {
+            count += proxy->out[i] == '\n';
+        }
+        if (count >= lines) {
+            return true;
+        }
+        reap_if_exited(proxy);
+        if (proxy->exited) {
+            return false;
+        }
+    } while (now_ms() < deadline);
+    return false;
+}
+
 bool e2e_wait_exit(E2EProxy *proxy, int timeout_ms, int *exit_code) {
     long deadline = now_ms() + timeout_ms;
 

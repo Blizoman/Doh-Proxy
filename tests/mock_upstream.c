@@ -8,12 +8,16 @@
  * It accepts HTTP/1.1 POST requests carrying a DNS query, writes one line per request to stdout
  *   REQ <qname> <qtype> id=<id>
  * and answers every query with one A record (192.0.2.1) after DELAY_MS milliseconds.
+ * The FIRST LABEL of the queried name selects a special behaviour:
+ *   rc<N>...   answer with RCODE N and no record (e.g. rc3-x.test -> NXDOMAIN)
+ *   fast...    answer without the DELAY_MS pause
  * The log line is written BEFORE the answer is sent, so a test that has received the answer can
  * count the requests the upstream has seen.
  */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,7 +77,14 @@ static void serve(int fd, long delay_ms) {
     if (body_len < 12) return;
     log_request(dns, body_len);
 
-    if (delay_ms > 0) {
+    /* first label: "rc<N>..." selects the RCODE, "fast..." skips the delay */
+    char first[16] = "";
+    size_t first_len = dns[12] < sizeof(first) - 1 ? dns[12] : sizeof(first) - 1;
+    memcpy(first, dns + 13, first_len);
+    int rcode = (strncmp(first, "rc", 2) == 0) ? atoi(first + 2) : 0;
+    bool fast = strncmp(first, "fast", 4) == 0;
+
+    if (delay_ms > 0 && !fast) {
         struct timespec ts = {delay_ms / 1000, (delay_ms % 1000) * 1000000L};
         nanosleep(&ts, NULL);
     }
@@ -83,10 +94,14 @@ static void serve(int fd, long delay_ms) {
     memcpy(reply, dns, body_len);
     reply[2] |= 0x80;                       /* QR */
     reply[3] |= 0x80;                       /* RA */
-    reply[6] = 0; reply[7] = 1;             /* ANCOUNT = 1 */
-    const unsigned char rr[] = {0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 192, 0, 2, 1};
-    memcpy(reply + body_len, rr, sizeof(rr));
-    size_t reply_len = body_len + sizeof(rr);
+    reply[3] = (unsigned char)((reply[3] & 0xF0) | (rcode & 0x0F));
+    size_t reply_len = body_len;
+    if (rcode == 0) {
+        const unsigned char rr[] = {0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 192, 0, 2, 1};
+        reply[6] = 0; reply[7] = 1;         /* ANCOUNT = 1 */
+        memcpy(reply + body_len, rr, sizeof(rr));
+        reply_len += sizeof(rr);
+    }
 
     char head[200];
     int hn = snprintf(head, sizeof(head),

@@ -51,6 +51,9 @@ bool e2e_proxy_start(E2EProxy *proxy, const char *const args[]);
 /** Wait until @p needle appears in stderr or stdout. @return false on timeout or early exit. */
 bool e2e_wait_for_text(E2EProxy *proxy, const char *needle, int timeout_ms);
 
+/** Wait until stdout holds at least @p lines complete lines. @return false on timeout or early exit. */
+bool e2e_wait_for_lines(E2EProxy *proxy, int lines, int timeout_ms);
+
 /** Wait until the proxy exits on its own. @return false on timeout; *exit_code as in E2EProxy. */
 bool e2e_wait_exit(E2EProxy *proxy, int timeout_ms, int *exit_code);
 
