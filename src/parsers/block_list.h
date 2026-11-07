@@ -22,6 +22,15 @@
 #include "trie.h"
 #include "helpers.h"
 //============================================================
+#define INITIAL_KEY_CAPACITY 128
+#define BLOCKLIST_WHITESPACE " \t\v\f\r\n"
+//============================================================
+typedef struct {
+    char **items;
+    size_t count;    // Used capacity of items
+    size_t capacity; // Capacity of items 
+} KeyList;
+//============================================================
 /**
  * @brief Load and validate a DNS blocklist file.
  *
