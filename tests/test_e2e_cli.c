@@ -188,9 +188,9 @@ TEST default_address_serves_ipv4_and_ipv6(void) {
     CHECK_CALL(starts(args, &proxy));
     snprintf(v4, sizeof(v4), "listening on 0.0.0.0:%s", port);
     snprintf(v6, sizeof(v6), "listening on [::]:%s", port);
+    e2e_proxy_stop(&proxy);                                     /* collects the rest of stderr first */
     ASSERT_EQ_FMT(2, count_text(proxy.err, v4), "%d");          /* UDP + TCP */
     ASSERT_EQ_FMT(2, count_text(proxy.err, v6), "%d");
-    e2e_proxy_stop(&proxy);
     PASS();
 }
 
@@ -203,10 +203,10 @@ static enum greatest_test_res only_address(const char *address, const char *show
     CHECK_CALL(starts(args, &proxy));
     snprintf(mine, sizeof(mine), "listening on %s:%s", shown, port);
     snprintf(theirs, sizeof(theirs), "listening on %s", other);
+    e2e_proxy_stop(&proxy);                                     /* collects the rest of stderr first */
     ASSERT_EQ_FMT(2, count_text(proxy.err, mine), "%d");        /* one UDP and one TCP socket */
     ASSERT_EQ_FMT(2, count_text(proxy.err, "listening on"), "%d");
     ASSERT_EQ(NULL, strstr(proxy.err, theirs));
-    e2e_proxy_stop(&proxy);
     return GREATEST_TEST_RES_PASS;
 }
 

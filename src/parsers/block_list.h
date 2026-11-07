@@ -23,12 +23,13 @@
 #include "helpers.h"
 //============================================================
 #define INITIAL_KEY_CAPACITY 128
+#define DNS_LABEL_CAPACITY 128
 #define BLOCKLIST_WHITESPACE " \t\v\f\r\n"
 //============================================================
-typedef struct {
-    char **items;
-    size_t count;    // Used capacity of items
-    size_t capacity; // Capacity of items 
+typedef struct {    // |0| com.example.ads |1| net.tracker |...
+    char **items;   // Dynamically allocated arr of sorted keys
+    size_t count;   // Used capacity of items
+    size_t capacity;// Capacity of items 
 } KeyList;
 //============================================================
 /**

@@ -30,9 +30,11 @@ static void keylist_free(KeyList *list) {
 static void keylist_add(KeyList *list, const char *key) {
     if (list->count == list->capacity) {
         size_t new_capacity;
+        //- First call
         if (list->capacity == 0) {
             new_capacity = INITIAL_KEY_CAPACITY;
         }
+        //- Otherwise geometric grow (128->256->512->etc..)
         else {
             new_capacity = list->capacity * 2;
         }
@@ -41,14 +43,12 @@ static void keylist_add(KeyList *list, const char *key) {
             fprintf(stderr, "Allocation failed!\n");
             exit(EX_OSERR);
         }
-
+        //- Resize
         char **new_items = realloc(list->items, new_capacity * sizeof(*list->items));
-
         if (new_items == NULL) {
             fprintf(stderr, "Allocation failed!\n");
             exit(EX_OSERR);
         }
-
         list->items = new_items;
         list->capacity = new_capacity;
     }
@@ -58,13 +58,16 @@ static void keylist_add(KeyList *list, const char *key) {
         fprintf(stderr, "Allocation failed!\n");
         exit(EX_OSERR);
     }
-
     list->items[list->count++] = copy;
 }
 //============================================================
 
 /**
  * @brief Build a sorting key from reversed DNS labels.
+ * @param labels DNS labels in reversed order.
+ * @param count Number of labels.
+ * @param out Output buffer for the sorting key.
+ * @param capacity Total capacity of output buffer.
  */
 static void make_key(char **labels, size_t count, char *out, size_t capacity) {
     size_t pos = 0;
@@ -72,13 +75,14 @@ static void make_key(char **labels, size_t count, char *out, size_t capacity) {
     for (size_t i = 0; i < count; i++) {
         size_t len = strlen(labels[i]);
         size_t separator;
-        if (i > 0){
+        //- First label without leading dot, other with |com.example.ads|
+        if (i > 0){ 
             separator = 1;
         }
         else {
             separator = 0;
         }
-
+        //- Contorl of sizing of dot2buf, label2buf, '\0'2buf 
         if (pos > capacity || separator > capacity - pos || len >= capacity - pos - separator) {
             fprintf(stderr, "Invalid blocklist key length!\n");
             exit(EX_SOFTWARE);
@@ -87,17 +91,17 @@ static void make_key(char **labels, size_t count, char *out, size_t capacity) {
         if (separator) {
             out[pos++] = '.';
         }
-
         memcpy(out + pos, labels[i], len);
         pos += len;
     }
-
     out[pos] = '\0';
 }
 //============================================================
 
 /**
  * @brief Compare two blocklist sorting keys.
+ * @param a Pointer to the first char* array element
+ * @param b Pointer to the second char* array element.
  */
 static int compare_keys(const void *a, const void *b) {
     const char *const *key_a = a;
@@ -108,17 +112,18 @@ static int compare_keys(const void *a, const void *b) {
 //============================================================
 
 /**
- * @brief Insert validated blocklist names in sorted order.
+ * @brief Insert validated blocklist names in sorted order using qsort.
  */
 static void insert_sorted(TrieNode *root, KeyList *list) {
+    //- BASE - COUNT - ELEMENT_SIZE - COMPARATOR
     qsort(list->items, list->count, sizeof(*list->items), compare_keys);
 
     for (size_t i = 0; i < list->count; i++) {
-        char *labels[128];
+        char *labels[DNS_LABEL_CAPACITY];
 
-        size_t count = split_domain(list->items[i], labels, 128);
+        size_t count = split_domain(list->items[i], labels, DNS_LABEL_CAPACITY);
 
-        // Labels are already reversed in the sorting key.
+        // Labels are already reversed in the sorting key
         TrieNode *node = insertNode(root, labels, count);
 
         if (node == NULL) {
@@ -155,14 +160,14 @@ void load_blocklist(TrieNode *root, char *filepath) {
         }
 
         //- Tokenize by whitespaces
-        char *token = strtok(line, " \t\v\f\r\n");
+        char *token = strtok(line, BLOCKLIST_WHITESPACE);
         if (token == NULL) {
             continue;
         }
 
         // First Contains ':' (Contorl presence of ':')
         if (is_ipv6(token)) { 
-            token = strtok(NULL, " \t\v\f\r\n");
+            token = strtok(NULL, BLOCKLIST_WHITESPACE);
             if (token == NULL) {
                 continue;
             }
@@ -180,18 +185,18 @@ void load_blocklist(TrieNode *root, char *filepath) {
                 }
                 
                 //- ex.: "asd.example.com" -> <| "ads" | "example" | "com" |>
-                char *labels[128];
-                size_t count = split_domain(token, labels, 128);
+                char *labels[DNS_LABEL_CAPACITY];
+                size_t count = split_domain(token, labels, DNS_LABEL_CAPACITY);
     
                 //- Change order before trie insertion
                 change_order(count, labels);
-    
+                //- create and save sorting key
                 char key[256];
                 make_key(labels, count, key, sizeof(key));
 
                 keylist_add(&keys, key);
             }
-            token = strtok(NULL, " \t\v\f\r\n");
+            token = strtok(NULL, BLOCKLIST_WHITESPACE);
         }
         
     }
