@@ -1,7 +1,21 @@
 #include "dns_parsing.h"
 
+//============================================================
+//=====================HEADER PARSE===========================
+//============================================================
+/**
+ * @brief Parse the fixed 12-byte DNS message header.
+ *
+ * Reads six 16-bit fields from network byte order
+ * into the DNSHeader structure.
+ *
+ * @param buffer Raw DNS message bytes.
+ * @param length Total message length in bytes.
+ * @param header Output structure for parsed header fields.
+ * @return True if at least 12 bytes are available, false otherwise.
+ */
 bool dns_parse_header(const uint8_t *buffer, size_t length, DNSHeader *header) {
-    // Atleast 12b before reading 
+    //- Atleast 12B before reading 
     if (length < 12) {
         return false;
     }
@@ -15,68 +29,87 @@ bool dns_parse_header(const uint8_t *buffer, size_t length, DNSHeader *header) {
 
     return true;
 }
-
+//============================================================
+/**
+ * @brief Validate the DNS header control fields.
+ *
+ * Rejects incoming responses (QR = 1), unsupported
+ * operations (OPCODE != 0), and queries without
+ * exactly one question (QDCOUNT != 1).
+ *
+ * @param header Previously parsed DNS header.
+ * @return DNS_DROP, DNS_NOTIMP, DNS_FORMERR, or DNS_VALID.
+ */
 DNSValidation dns_validate_header(const DNSHeader *header) {
     uint16_t qr = (header->flags >> 15) & 0x0001;
     uint16_t opcode = (header->flags >> 11) & 0x000F; 
     uint16_t qdc = header->qdcount;
-
+    //- QR = 1 -> response, not query -> drop
     if (qr == 1) {
         return DNS_DROP;
     }
+    //- Only standard QUERY (OPCODE = 0) is supported
     if (opcode != 0) {
         return DNS_NOTIMP;
     }
+    //- Only one DNS question is required (QDCOUNT = 1)
     if (qdc != 1) {
         return DNS_FORMERR;
     }
     return DNS_VALID;
 }
+//============================================================
+//=====================QUESTION PARSE=========================
+//============================================================
 
 bool dns_parse_question(const uint8_t *buffer, size_t length, DNSQuestion *question, size_t *end_offset) {
-    size_t offset = 12; // Skip header
-
+    //- Skip header
+    size_t offset = 12; 
+    //- Track the QNAME terminator ("[0]")
     bool name_ended = false;
 
     while (offset < length) {
         uint8_t label_length = buffer[offset];
 
+        //- Found terminator ("[0]")
         if (label_length == 0) {
             offset++;
             name_ended = true;
             break;
         }
+        //- Reject compression ptrs (max length of label is 63 -> 0011 1111)
         if (label_length & 0xC0) {
             return false;
         }
-        // Check that the whole label fits inside the packet.
+        //- Check that the whole label fits inside the message
         if (label_length > length - offset - 1) {
             return false;
         }
-
+        //- Next label 
         offset += 1 + label_length;
     }
-
+    //- Reject QNAME without a terminator ("[0]")
     if (!name_ended) {
         return false;
     }
 
-    // Terminate the decoded domain name.
+    //- QNAME length = Offset without header
     question->name_length = offset - 12;
 
-    // QTYPE and QCLASS require 4 bytes.
+    //- After QNAME, QTYPE and QCLASS require 4 bytes
     if (length - offset < 4) {
         return false;
     }
 
-    // Check maximum DNS QNAME wire length (255 bytes)
+    //- Check maximum DNS QNAME wire length (255 bytes)
     if (offset - 12 > 255) {
         return false;
     }
-    
+    //- Preserve QNAME wire representation
     memcpy(question->name, buffer + 12, question->name_length);
-
-
+    
+    //- 0x12 -> shift left -> 0x1200 -> OR 0x34 -> 0x1234
+    //- Two bytes into one 16 bite value
     question->qtype = ((uint16_t)buffer[offset] << 8) | buffer[offset + 1];
     question->qclass = ((uint16_t)buffer[offset + 2] << 8) | buffer[offset + 3];
 
@@ -84,6 +117,7 @@ bool dns_parse_question(const uint8_t *buffer, size_t length, DNSQuestion *quest
 
     return true;
 }
+//============================================================
 
 static bool dns_skip_name(const uint8_t *buffer, size_t length, size_t *offset) {
     size_t position = *offset;
@@ -145,6 +179,7 @@ static bool dns_skip_name(const uint8_t *buffer, size_t length, size_t *offset) 
     }
     return false;
 }
+//============================================================
 
 static bool dns_skip_rr(const uint8_t *buffer, size_t length, size_t *offset, 
             uint16_t *type, uint16_t *rr_class, bool *root_owner) {
@@ -176,6 +211,7 @@ static bool dns_skip_rr(const uint8_t *buffer, size_t length, size_t *offset,
 
     return true;
 }
+//============================================================
 
 DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery *query) {
     memset(query, 0, sizeof(*query));
@@ -261,6 +297,7 @@ DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery 
     }
     return DNS_VALID;
 }
+//============================================================
 
 bool dns_question_equal(const DNSQuestion *a, const DNSQuestion *b) {
     if (a->qtype != b->qtype || a->qclass != b->qclass || a->name_length != b->name_length) {
@@ -283,6 +320,7 @@ bool dns_question_equal(const DNSQuestion *a, const DNSQuestion *b) {
     }
     return true;
 }
+//============================================================
 
 bool dns_validate_response(const uint8_t *buffer, size_t length, const DNSQuestion *expected) {
     DNSHeader header;
