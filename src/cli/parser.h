@@ -7,7 +7,7 @@
 #include <stdlib.h>
 
 #include "config.h"
-#include "message.h"
+#include "help.h"
 
 Config parser(int argc, char *argv[]);
 

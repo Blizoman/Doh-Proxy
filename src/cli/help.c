@@ -1,4 +1,4 @@
-#include "message.h"
+#include "help.h"
 
 void help_message() {
   printf("=====================================================\n");

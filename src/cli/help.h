@@ -1,5 +1,5 @@
-#ifndef MESSAGE_H
-#define MESSAGE_H
+#ifndef HELP_H
+#define HELP_H
 
 #include <stdio.h>
 

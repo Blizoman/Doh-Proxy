@@ -33,7 +33,7 @@ VM_DEST = /home/student/isa-project/
 SSH_OPTS = -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 
 ###---###---###---###---###---###---###
-.PHONY: all clean test unit valgrind NixDevShellName sync run-vm refresh ssh
+.PHONY: all clean test unit valgrind NixDevShellName sync run-vm refresh ssh vm-shell
 
 all: $(EXECUTABLE)
 
@@ -46,7 +46,7 @@ $(EXECUTABLE): $(OBJECTS)
 
 NixDevShellName:
 	@echo "c"
-
+#########################################################################################
 # Unit tests (tests/test_*.c, greatest.h) are linked against every object except main.o
 # and built with the sanitizers; then the integration script is run against the real binary.
 # `make test` lists every test of every module (one block per tests/test_<module>.c, separated by a line).
@@ -84,7 +84,7 @@ $(BUILD_DIR)/%: $(TEST_DIR)/%.c $(TEST_DIR)/greatest.h $(TEST_DIR)/test_util.h $
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
-
+#########################################################################################
 valgrind: $(EXECUTABLE)
 	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -u https://1.1.1.1/dns-query -b test_block.txt -z test_zone.txt
 
@@ -94,7 +94,7 @@ clean:
 
 sync:
 	ssh -p $(VM_PORT) $(SSH_OPTS) $(VM_USER)@$(VM_HOST) "mkdir -p $(VM_DEST)"
-	rsync -av -e "ssh -p $(VM_PORT) $(SSH_OPTS)" Makefile src $(VM_USER)@$(VM_HOST):$(VM_DEST)
+	rsync -av --delete -e "ssh -p $(VM_PORT) $(SSH_OPTS)" Makefile src tests $(VM_USER)@$(VM_HOST):$(VM_DEST)
 
 run-vm:
 	nix run --refresh "git+https://git.fit.vutbr.cz/NESFIT/dev-envs.git#run-vm-qemu" -- --no-build --no-reset
@@ -104,4 +104,7 @@ reset:
 
 ssh:
 	ssh -p $(VM_PORT) $(SSH_OPTS) $(VM_USER)@$(VM_HOST)
+
+vm-shell:
+	nix develop dev-envs#isa -c nix develop dev-envs#c
 
