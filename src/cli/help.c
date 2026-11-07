@@ -1,3 +1,11 @@
+/**
+ * @file        help.c
+ * @brief       Command-line help message implementation
+ * @author      Andrej Bližnák (xblizna00)
+ * @date        26.10.2026
+ * @details     Prints the supported CLI options, default
+ *              values, and usage examples to stdout.
+ */
 #include "help.h"
 
 void help_message() {

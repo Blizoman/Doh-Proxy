@@ -1,9 +1,16 @@
+/**
+ * @file        parser.c
+ * @brief       Command-line argument parsing implementation
+ * @author      Andrej Bližnák (xblizna00)
+ * @date        26.10.2026
+ * @details     Parses CLI options using getopt_long(),
+ *              initializes configuration defaults, handles
+ *              repeating file arguments, and converts numbers.
+ */
 #include "parser.h"
 
 Config parser(int argc, char *argv[]) {
-
-    // Init config struct with defualt values
-    // * * * *
+    //- Initialize configuration with assignment  defaults
     Config config = {
         .url = NULL,
         .port = 53,
@@ -24,7 +31,7 @@ Config parser(int argc, char *argv[]) {
 
     int opt;
     int option_index = 0;
-
+    //- These arguments can be used only once
     bool u_seen = false;
     bool p_seen = false; 
     bool a_seen = false;
@@ -36,7 +43,7 @@ Config parser(int argc, char *argv[]) {
     //=====================================================
     while ((opt = getopt_long(argc, argv, "u:p:a:z:b:w:hi", long_options, &option_index)) != -1) {
         switch (opt) {
-
+        //=====================================================
         case 'u':
             if (u_seen == true) {
                 fprintf(stderr, "Error: URL can be entered only once!\n");
@@ -45,7 +52,7 @@ Config parser(int argc, char *argv[]) {
             config.url = optarg;
             u_seen = true;
             break;
-
+        //=====================================================
         case 'p':
             if (p_seen == true) {
                 fprintf(stderr, "Error: Port can be entered only once!\n");
@@ -54,7 +61,7 @@ Config parser(int argc, char *argv[]) {
             config.port = parse_number(optarg, "-p");
             p_seen = true;
             break;
-
+        //=====================================================
         case 'a':
             if (a_seen == true) {
                 fprintf(stderr, "Error: Address can be entered only once!\n");
@@ -63,7 +70,7 @@ Config parser(int argc, char *argv[]) {
             config.address = optarg;
             a_seen = true;
             break;
-
+        //=====================================================
         case 'w':
             if (w_seen == true) {
                 fprintf(stderr, "Error: Timeout can be entered only once!\n");
@@ -72,7 +79,7 @@ Config parser(int argc, char *argv[]) {
             config.timeout = parse_number(optarg, "-w");
             w_seen = true;
             break;
-
+        //=====================================================
         case 'z':
             config.zone_count++;
             temp = realloc(config.zone_files, config.zone_count * sizeof(char*));
@@ -83,7 +90,7 @@ Config parser(int argc, char *argv[]) {
             config.zone_files = temp;
             config.zone_files[config.zone_count - 1] = optarg;
             break;
-
+        //=====================================================
         case 'b':
             config.block_count++;
             temp = realloc(config.blocklists, config.block_count * sizeof(char*));
@@ -94,11 +101,11 @@ Config parser(int argc, char *argv[]) {
             config.blocklists = temp;
             config.blocklists[config.block_count - 1] = optarg;
             break;
-
+        //=====================================================
         case 'h':
             help_message();
             exit(0);
-
+        //=====================================================
         case 'i':
             if (i_seen == true) {
                 fprintf(stderr, "Error: Insecure mode can be entered only once!\n");
@@ -107,7 +114,7 @@ Config parser(int argc, char *argv[]) {
             config.insecure = true;
             i_seen = true;
             break;
-
+        //=====================================================
         case '?':
             fprintf(stderr, "Error: Unknown flag!\n");
             exit(EX_USAGE);
@@ -116,32 +123,29 @@ Config parser(int argc, char *argv[]) {
             exit(EX_USAGE);
         }
     }
-
-    // Garbage in CLI
+    //- Garbage in CLI
     if (optind < argc) {
         fprintf(stderr, "Error: Unexpected argument '%s'!\n", argv[optind]);
         exit(EX_USAGE);
     }
-
     return config;
-
 }
+//=====================================================
 
 long parse_number(char *str_value, char *arg_name) {
-  char *endptr;
+    char *endptr;
 
-  // Reset errno before conversion
-  // * * * *
-  errno = 0;
-  long value = strtol(str_value, &endptr, 10);
+    // Reset errno before conversion
+    // * * * *
+    errno = 0;
+    long value = strtol(str_value, &endptr, 10); // to base 10
 
-  // Check for overflow, underflow or invalid characters
-  // * * * *
-  if (errno == ERANGE || str_value == endptr || *endptr != '\0') {
-    fprintf(stderr, "Error: Invalid number provided for %s: '%s'\n", arg_name,
-            str_value);
-    exit(EX_USAGE);
-  }
-
-  return value;
+    // Check for overflow, underflow or invalid characters
+    // * * * *
+    // (ERANGE for big numbers, endptr for first problmeatic char)
+    if (errno == ERANGE || str_value == endptr || *endptr != '\0') { 
+        fprintf(stderr, "Error: Invalid number provided for %s: '%s'\n", arg_name, str_value);
+        exit(EX_USAGE);
+    }
+    return value;
 }
