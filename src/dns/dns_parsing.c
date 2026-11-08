@@ -1,3 +1,13 @@
+/**
+ * @file        dns_parsing.c
+ * @brief       DNS message parsing and validation
+ * @author      Andrej Bližnák (xblizna00)
+ * @date        8.11.2026
+ * @details     Parses DNS headers and questions, validates
+ *              incoming queries and upstream responses,
+ *              handles compressed RR names, and extracts
+ *              EDNS metadata.
+ */
 #include "dns_parsing.h"
 
 //============================================================
@@ -118,7 +128,18 @@ bool dns_parse_question(const uint8_t *buffer, size_t length, DNSQuestion *quest
     return true;
 }
 //============================================================
-
+/**
+ * @brief Skip a DNS name while validating its wire format.
+ *
+ * Supports length prefixed labels ([3]www) and backward
+ * compression pointers. Validates reserved label types
+ * and the maximum expanded name length.
+ *
+ * @param buffer DNS message bytes.
+ * @param length Total DNS message length.
+ * @param offset Position in the DNS message.
+ * @return True if the name is valid, false otherwise.
+ */
 static bool dns_skip_name(const uint8_t *buffer, size_t length, size_t *offset) {
     size_t position = *offset;
     size_t end = 0;
@@ -127,9 +148,10 @@ static bool dns_skip_name(const uint8_t *buffer, size_t length, size_t *offset) 
 
     while(position < length) {
         uint8_t label_length = buffer[position];
-        uint8_t label_type = label_length & 0xC0;
+        //- Gets 2highest bites (ex.: '00' - basic label, '11' - compress ptr)
+        uint8_t label_type = label_length & 0xC0; // True whne type is CPTR
 
-        // End of name
+        //- End of name ("[0]"), restores the offset
         if (label_length == 0) {
             if (jumped) {
                 *offset = end;
@@ -139,17 +161,22 @@ static bool dns_skip_name(const uint8_t *buffer, size_t length, size_t *offset) 
             }
             return true;
         }
-        // Compression pointer
+        //- Compression pointer (first two bites = 1)
         if (label_type == 0xC0) {
+            //- Requires 2B of PTR to determinate its target
             if (length - position < 2) {
                 return false;
             }
 
+            //- Determinate its value by ZERO-ing first two CPTR bites, shift left and join another byte
+            //- (ex.: |C0 & 3F = 11000000 & 00111111| -> 00 << 8 = 0000 -> 0000 | 0C = 000C = 12)
             size_t target = ((size_t)(label_length & 0x3F) << 8) | buffer[position + 1];
 
+            //- Accept only backward CPTR`s outside the DNS header
             if (target < 12 || target >= position) {
                 return false;
             }
+            //- Remember where the original name ends before jumping
             if (!jumped) {
                 end = position + 2;
                 jumped = true;
@@ -159,18 +186,18 @@ static bool dns_skip_name(const uint8_t *buffer, size_t length, size_t *offset) 
             continue;
         }
 
-        // Reserved label type
+        //- Unsupported label type
         if (label_type != 0) {
             return false;
         }
 
-        // Label outside packet
+        //- Label must be storable inside DNS meessage
         if (label_length > length - position - 1) {
             return false;
         }
-
+        //- ADD length of label with its lenght_byte 
         name_length += label_length + 1;
-
+        //- Defined DNS message must be shorter then 255B in wire-fromat
         if (name_length > 255) {
             return false;
         }
@@ -180,33 +207,52 @@ static bool dns_skip_name(const uint8_t *buffer, size_t length, size_t *offset) 
     return false;
 }
 //============================================================
-
+/**
+ * @brief Validate and skip a DNS record.
+ *
+ * Parses the RR name, reads TYPE, CLASS and RDLENGTH,
+ * validates the size of RDATA and skip them.
+ *
+ * @param buffer DNS message bytes.
+ * @param length DNS message length.
+ * @param offset Position of the record.
+ * @param type Output RR type (ex.: A = 1, OPT = 41).
+ * @param rr_class Output RR class or EDNS UDP payload size.
+ * @param root_owner Output flag indicating the root owner ".".
+ * @return True if the RR is valid, false otherwise.
+ */
 static bool dns_skip_rr(const uint8_t *buffer, size_t length, size_t *offset, 
-            uint16_t *type, uint16_t *rr_class, bool *root_owner) {
-        
+                        uint16_t *type, uint16_t *rr_class, bool *root_owner) {
+    //- Reject RR if its owner starts outside the DNS message
     if (*offset >= length) {
         return false;
     }
+    //- Detect Root owner ('.') represented as one Zero-byte ("00")
     *root_owner = (buffer[*offset] == 0);
 
+    //- Skip and validate RR name
     if (!dns_skip_name(buffer, length, offset)) {
         return false;
     }
 
+    //- After RRname, requires 10B -> |TYPE(2B)|CLASS(2B)|TTL(4B)|RDlen(2B)| 
     if (length - *offset < 10) {
         return false;
     }
-
+    //- Decodes RR TYPE, CLASS and LENGTH, TTL is skipped 
+    //- [0]+[1] bytes for TYPE
     *type = ((uint16_t)buffer[*offset] << 8) | buffer[*offset + 1];
+    //- [2]+[3] bytes for CLASS
     *rr_class = ((uint16_t)buffer[*offset + 2] << 8) | buffer[*offset + 3];
+    //- [8]+[9] bytes for RDLENGTH
     uint16_t rd_length = ((uint16_t)buffer[*offset + 8] << 8) | buffer[*offset + 9];
 
+    //- Jump to RDATA, validate if they can be stored inside packet
     *offset+=10;
-
     if (length - *offset < rd_length) {
         return false;
     }
-
+    //- Skip RDATA and continue with next record
     *offset += rd_length;
 
     return true;
@@ -214,34 +260,38 @@ static bool dns_skip_rr(const uint8_t *buffer, size_t length, size_t *offset,
 //============================================================
 
 DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery *query) {
+    //- Init Default zero-ed query
     memset(query, 0, sizeof(*query));
 
-    // Steps 1-2-3-4
+    //- Parse DNS header
     if (!dns_parse_header(buffer, length, &query->header)) {
         return DNS_DROP;
     }
 
+    //- Validate DNS header
     DNSValidation result = dns_validate_header(&query->header);
     if (result != DNS_VALID) {
         return result;
     }
 
-    // Step 5
+    //- Parse QNAME, QTYPE and QCLASS
     if (!dns_parse_question(buffer, length, &query->question, &query->question_end)) {
         return DNS_FORMERR;
     }
     query->question_parsed = true;
 
-    // Step 6
+    //- Parsed HEADER and QUESTION, offset pointing on ANSWER
     size_t offset = query->question_end;
-    bool has_opt = false;
+    bool has_opt = false; // EDNS ?
     uint16_t udp_size = 0;
 
-    // ANSWER
+    //- RR Sections (ANSWER|AUTHORITY|ADDITIONAL)
+    //- ANSWER SECTION
     for (uint16_t i = 0; i < query->header.ancount; i++) {
-        uint16_t type, rr_class;
+        uint16_t type;
+        uint16_t rr_class;
         bool root_owner;
-
+        //- Checks RR struct, get its TYPE, refuse OPT (OPT belongs to ADDITIONAL section)
         if (!dns_skip_rr(buffer, length, &offset, &type, &rr_class, &root_owner)) {
             return DNS_FORMERR;
         }
@@ -249,11 +299,12 @@ DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery 
             return DNS_FORMERR;
         }
     }
-    // AUTHORITY
+    //- AUTHORITY SECTION
     for (uint16_t i = 0; i < query->header.nscount; i++) {
-        uint16_t type, rr_class;
+        uint16_t type;
+        uint16_t rr_class;
         bool root_owner;
-
+        //- Checks RR struct, get its TYPE, refuse OPT (OPT belongs to ADDITIONAL section)
         if (!dns_skip_rr(buffer, length, &offset, &type, &rr_class, &root_owner)) {
             return DNS_FORMERR;
         }
@@ -261,37 +312,39 @@ DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery 
             return DNS_FORMERR;
         }
     }
-    // ADDITIONAL
+    //- ADDITIONAL SECTION
     for (uint16_t i = 0; i < query->header.arcount; i++) {
-        uint16_t type, rr_class;
+        uint16_t type;
+        uint16_t rr_class;
         bool root_owner;
-
+        //- Checks RR struct, get its TYPE
         if (!dns_skip_rr(buffer, length, &offset, &type, &rr_class, &root_owner)) {
             return DNS_FORMERR;
         }
+        //- OPT -> only one & has root-owner, otherwise false
         if (type == 41) {
             if (has_opt || !root_owner) {
                 return DNS_FORMERR;
             }
             has_opt = true;
-            udp_size = rr_class;
+            udp_size = rr_class; //- When OPT active, CLASS declares its UDP payload size
         }
     }
 
-    // TODO: overit v issues (trailing bytes).
+    //- Reject garbage after last declared record (HEAD|QUE.|ANS.|AUT.|ADD.|''GARBAGE'')
     if (offset != length) {
         return DNS_FORMERR;
     }
-
+    //- Set results into DNSQuery
     query->has_opt = has_opt;
     query->udp_size = udp_size;
 
-    // Step 7
+    //- Support only IN (IN = 1) class
     if (query->question.qclass != 1) {
         return DNS_NOTIMP;
     }
 
-    // step 8
+    //- Refuse IXFR and AXFR 
     if (query->question.qtype == 251 || query->question.qtype == 252) {
         return DNS_REFUSED;
     }
@@ -300,14 +353,15 @@ DNSValidation dns_validate_query(const uint8_t *buffer, size_t length, DNSQuery 
 //============================================================
 
 bool dns_question_equal(const DNSQuestion *a, const DNSQuestion *b) {
+    //- Both questions have to be totally identical
     if (a->qtype != b->qtype || a->qclass != b->qclass || a->name_length != b->name_length) {
         return false;
     }
-
+    //- QNAME compare
     for (size_t i = 0; i < a->name_length; i++) {
         unsigned char x = a->name[i];
         unsigned char y = b->name[i];
-
+        //- lowercase every letter
         if (x >= 'A' && x <= 'Z') {
             x += 'a' - 'A';
         }
@@ -323,10 +377,11 @@ bool dns_question_equal(const DNSQuestion *a, const DNSQuestion *b) {
 //============================================================
 
 bool dns_validate_response(const uint8_t *buffer, size_t length, const DNSQuestion *expected) {
-    DNSHeader header;
-    DNSQuestion question;
-    size_t end = 0;
+    DNSHeader header;    // Received response HEADER
+    DNSQuestion question;// Received response QUESTION
+    size_t end = 0;      // offset after question section
 
+    //- Message has to be smaller then 65535B and has to own 12B header
     if (length > 65535 || !dns_parse_header(buffer, length, &header)) {
         return false;
     }
@@ -334,11 +389,14 @@ bool dns_validate_response(const uint8_t *buffer, size_t length, const DNSQuesti
     uint16_t qr = (header.flags >> 15) & 0x0001;
     uint16_t opcode = (header.flags >> 11) & 0x000F;
 
+    //- Require a standard DNS response (only one question)
     if (qr != 1 || opcode != 0 || header.qdcount != 1) {
         return false;
     }
+    //- Parse the question QNAME, QTYPE, QCLASS
     if (!dns_parse_question(buffer, length, &question, &end)) {
         return false;
     }
+    //- Compare obtained upstream question with original user question
     return dns_question_equal(&question, expected);
 }
