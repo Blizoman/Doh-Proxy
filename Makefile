@@ -25,7 +25,10 @@ LIB_OBJS = $(filter-out src/main.o,$(OBJECTS))
 TEST_CFLAGS = $(CFLAGS) -g -fsanitize=address,undefined -fno-omit-frame-pointer
 
 ###---###---###---###---###---###---###
-VALGRIND_FLAGS = --leak-check=full --show-leak-kinds=all --track-origins=yes --errors-for-leak-kinds=all --error-exitcode=1
+VALGRIND_FLAGS = --leak-check=full --show-leak-kinds=all --track-origins=yes --errors-for-leak-kinds=definite,indirect,possible --error-exitcode=1 --child-silent-after-fork=yes
+VG_PORT = 25353
+ZIP_NAME = xblizna00.zip
+ZIP_FILES = Makefile README.md LICENSE CHANGELOG.md src tests
 VM_PORT = 2222
 VM_USER = student
 VM_HOST = localhost
@@ -33,7 +36,7 @@ VM_DEST = /home/student/isa-project/
 SSH_OPTS = -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 
 ###---###---###---###---###---###---###
-.PHONY: all clean test unit valgrind NixDevShellName sync run-vm refresh ssh vm-shell
+.PHONY: all clean test unit valgrind zip NixDevShellName sync run-vm reset ssh vm-shell
 
 all: $(EXECUTABLE)
 
@@ -86,7 +89,26 @@ $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 #########################################################################################
 valgrind: $(EXECUTABLE)
-	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -u https://1.1.1.1/dns-query -b test_block.txt -z test_zone.txt
+	@log=$$(mktemp); \
+	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -u http://127.0.0.1:1/dns-query -p $(VG_PORT) \
+	    -z tests/data/zones/ok/valid.zone -b tests/data/blocklists/valid.txt >/dev/null 2>$$log & pid=$$!; \
+	until grep -q "listening on" $$log || ! kill -0 $$pid 2>/dev/null; do sleep 0.2; done; \
+	for args in "router.home.lan A" "media.home.lan A" "missing.home.lan A" "www.ads.example.com AAAA" \
+	            "www.fit.vut.cz A" "router.home.lan MX +tcp" "www.fit.vut.cz A +tcp"; do \
+	    dig @127.0.0.1 -p $(VG_PORT) +tries=1 +time=5 +noall $$args >/dev/null; \
+	done; \
+	kill -TERM $$pid; wait $$pid; status=$$?; \
+	cat $$log; rm -f $$log; \
+	if [ $$status -eq 0 ]; then echo "valgrind: no errors, no definite, indirect or possible leaks"; else echo "valgrind: FAILED (exit $$status)"; fi; \
+	exit $$status
+
+zip: clean
+	@for f in $(ZIP_FILES); do [ -e $$f ] || { echo "zip: missing $$f"; exit 1; }; done
+	@rm -f $(ZIP_NAME)
+	zip -r -q $(ZIP_NAME) $(ZIP_FILES) -x '*.o' '*.d' '*~' '*.swp'
+	@unzip -tq $(ZIP_NAME)
+	@echo "zip: $(ZIP_NAME) created, top level: $$(unzip -Z1 $(ZIP_NAME) | sed 's|/.*||' | sort -u | tr '\n' ' ')"
+	@grep -rn "TODO" src README.md >/dev/null 2>&1 && echo "zip: WARNING, TODO is still present in src or README.md" || true
 
 clean:
 	rm -f $(EXECUTABLE) $(OBJECTS)

@@ -1,5 +1,6 @@
 *.o
 *.d
 isa-dnsproxy
+xblizna00.zip
 build/
 .vscode/
