@@ -73,7 +73,7 @@ unit: $(TEST_BINS)
 
 # Helper program for the end-to-end tests: a tiny DoH upstream (not part of the proxy).
 $(BUILD_DIR)/mock_upstream: $(TEST_DIR)/mock_upstream.c | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -g $< -o $@
+	$(CC) $(CFLAGS) -g $< -o $@ $(LDFLAGS)
 
 # End-to-end tests start the real ./isa-dnsproxy, so they are not linked with the sources.
 $(BUILD_DIR)/test_e2e_%: $(TEST_DIR)/test_e2e_%.c $(TEST_DIR)/e2e_common.c $(TEST_DIR)/e2e_common.h $(TEST_DIR)/greatest.h $(BUILD_DIR)/mock_upstream | $(BUILD_DIR)
