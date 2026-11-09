@@ -1,11 +1,21 @@
+/**
+ * @file        signals.c
+ * @brief       Server signal handling implementation
+ * @author      Andrej Bližnák (xblizna00)
+ * @date        9.11.2026
+ * @details     Handles termination signals and ignores SIGPIPE
+ *              to prevent unexpected server termination.
+ */
 #include "signals.h" // stolen from IPK - Reliable data protocol (project) :d 
 
 volatile sig_atomic_t stop_requested = 0;
+//============================================================
 
 void handle_signal(int signum) {
     (void)signum;
     stop_requested = 1;
 }
+//============================================================
 
 int install_signal_handlers(void) {
     struct sigaction action;
