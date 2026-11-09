@@ -50,12 +50,10 @@ $(EXECUTABLE): $(OBJECTS)
 NixDevShellName:
 	@echo "c"
 #########################################################################################
-# Unit tests (tests/test_*.c, greatest.h) are linked against every object except main.o
-# and built with the sanitizers; then the integration script is run against the real binary.
-# `make test` lists every test of every module (one block per tests/test_<module>.c, separated by a line).
-# Colours are used only when the output is a terminal; set NO_COLOR=1 to turn them off.
+# AI-ASSISTED (Claude):
 test: all unit
 
+# AI-ASSISTED (Claude):
 unit: $(TEST_BINS)
 	@status=0; line=$$(printf '%100s' '' | tr ' ' '-'); \
 	if [ -t 1 ] && [ -z "$$NO_COLOR" ]; then \
@@ -88,6 +86,7 @@ $(BUILD_DIR)/%: $(TEST_DIR)/%.c $(TEST_DIR)/greatest.h $(TEST_DIR)/test_util.h $
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 #########################################################################################
+# AI-ASSISTED (Claude):
 valgrind: $(EXECUTABLE)
 	@log=$$(mktemp); \
 	valgrind $(VALGRIND_FLAGS) ./$(EXECUTABLE) -u http://127.0.0.1:1/dns-query -p $(VG_PORT) \
@@ -102,6 +101,7 @@ valgrind: $(EXECUTABLE)
 	if [ $$status -eq 0 ]; then echo "valgrind: no errors, no definite, indirect or possible leaks"; else echo "valgrind: FAILED (exit $$status)"; fi; \
 	exit $$status
 
+# AI-ASSISTED (Claude):
 zip: clean
 	@for f in $(ZIP_FILES); do [ -e $$f ] || { echo "zip: missing $$f"; exit 1; }; done
 	@rm -f $(ZIP_NAME)

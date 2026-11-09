@@ -12,7 +12,9 @@
 
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <errno.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <poll.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -45,6 +47,9 @@ typedef struct {
     const char *key;
     bool insecure;              /**< --insecure */
     bool zone;                  /**< load a zone with router.home.lan */
+    const char *zone_text;      /**< a zone file of its own (implies a zone) */
+    bool blocklist;             /**< load a blocklist with ads.example.com */
+    const char *bind_address;   /**< -a */
 } StackOptions;
 
 typedef struct {
@@ -53,6 +58,7 @@ typedef struct {
     int port;                   /**< the proxy's port */
     int mock_port;
     char zone_path[64];
+    char block_path[64];
 } Stack;
 
 static inline enum greatest_test_res ed_start(Stack *st, const StackOptions *opt) {
@@ -78,10 +84,18 @@ static inline enum greatest_test_res ed_start(Stack *st, const StackOptions *opt
     args[n++] = "-p"; args[n++] = proxy_port;
     args[n++] = "-w"; args[n++] = timeout;
     if (opt->insecure) args[n++] = "--insecure";
-    if (opt->zone) {
-        ASSERT(e2e_write_temp("$ORIGIN home.lan.\n$TTL 3600\n@ IN SOA ns1 admin 1 7200 3600 1209600 900\n"
+    if (opt->zone || opt->zone_text != NULL) {
+        ASSERT(e2e_write_temp(opt->zone_text != NULL ? opt->zone_text :
+                              "$ORIGIN home.lan.\n$TTL 3600\n@ IN SOA ns1 admin 1 7200 3600 1209600 900\n"
                               "router IN A 192.168.1.1\n", st->zone_path));
         args[n++] = "-z"; args[n++] = st->zone_path;
+    }
+    if (opt->blocklist) {
+        ASSERT(e2e_write_temp("ads.example.com\n", st->block_path));
+        args[n++] = "-b"; args[n++] = st->block_path;
+    }
+    if (opt->bind_address != NULL) {
+        args[n++] = "-a"; args[n++] = opt->bind_address;
     }
     args[n] = NULL;
     ASSERT(e2e_proxy_start(&st->proxy, args));
@@ -96,6 +110,9 @@ static inline void ed_stop(Stack *st) {
     }
     if (st->zone_path[0] != '\0') {
         unlink(st->zone_path);
+    }
+    if (st->block_path[0] != '\0') {
+        unlink(st->block_path);
     }
 }
 
@@ -139,20 +156,48 @@ typedef struct {
     int port;                   /**< the client's own port, as the proxy sees (and logs) it */
 } Client;
 
-static inline bool ed_client_open(Client *c, bool tcp, int proxy_port) {
-    struct sockaddr_in addr = {.sin_family = AF_INET, .sin_port = htons((uint16_t)proxy_port),
-                               .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
-    struct sockaddr_in local;
-    socklen_t len = sizeof(local);
+/** Connect a client to @p host (an IPv4 or IPv6 literal) : @p proxy_port. */
+static inline bool ed_client_open_to(Client *c, bool tcp, const char *host, int proxy_port) {
+    struct sockaddr_storage addr, local;
+    socklen_t addr_len, local_len = sizeof(local);
+    int family = strchr(host, ':') != NULL ? AF_INET6 : AF_INET;
 
+    memset(&addr, 0, sizeof(addr));
+    if (family == AF_INET6) {
+        struct sockaddr_in6 *a6 = (struct sockaddr_in6 *)&addr;
+        a6->sin6_family = AF_INET6;
+        a6->sin6_port = htons((uint16_t)proxy_port);
+        inet_pton(AF_INET6, host, &a6->sin6_addr);
+        addr_len = sizeof(*a6);
+    } else {
+        struct sockaddr_in *a4 = (struct sockaddr_in *)&addr;
+        a4->sin_family = AF_INET;
+        a4->sin_port = htons((uint16_t)proxy_port);
+        inet_pton(AF_INET, host, &a4->sin_addr);
+        addr_len = sizeof(*a4);
+    }
     c->tcp = tcp;
-    c->fd = socket(AF_INET, tcp ? SOCK_STREAM : SOCK_DGRAM, 0);
-    if (c->fd < 0 || connect(c->fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 ||
-        getsockname(c->fd, (struct sockaddr *)&local, &len) != 0) {
+    c->fd = socket(family, tcp ? SOCK_STREAM : SOCK_DGRAM, 0);
+    if (c->fd < 0) {
         return false;
     }
-    c->port = ntohs(local.sin_port);
+    if (tcp) {
+        int one = 1;
+        setsockopt(c->fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));      /* every write is its own segment */
+    }
+    if (connect(c->fd, (struct sockaddr *)&addr, addr_len) != 0 ||
+        getsockname(c->fd, (struct sockaddr *)&local, &local_len) != 0) {
+        close(c->fd);
+        c->fd = -1;
+        return false;
+    }
+    c->port = ntohs(family == AF_INET6 ? ((struct sockaddr_in6 *)&local)->sin6_port
+                                       : ((struct sockaddr_in *)&local)->sin_port);
     return true;
+}
+
+static inline bool ed_client_open(Client *c, bool tcp, int proxy_port) {
+    return ed_client_open_to(c, tcp, "127.0.0.1", proxy_port);
 }
 
 static inline bool ed_client_send(Client *c, const uint8_t *msg, size_t len) {
@@ -222,6 +267,49 @@ static inline ssize_t ed_ask(int proxy_port, bool tcp, const char *name, uint16_
     }
     ed_client_close(&c);
     return n;
+}
+
+/* ---- raw TCP helpers ------------------------------------------------------------------------------------ */
+
+/** Wait @p ms milliseconds without sleeping blindly: used only to keep two writes in separate segments. */
+static inline void ed_pause(int ms) {
+    poll(NULL, 0, ms);
+}
+
+static inline bool ed_write_all(int fd, const uint8_t *data, size_t len) {
+    size_t done = 0;
+    while (done < len) {
+        ssize_t n = write(fd, data + done, len - done);
+        if (n <= 0) return false;
+        done += (size_t)n;
+    }
+    return true;
+}
+
+/** Put a message into a length-prefixed TCP frame; returns the frame length. */
+static inline size_t ed_frame(uint8_t *out, const uint8_t *msg, size_t len) {
+    out[0] = (uint8_t)(len >> 8);
+    out[1] = (uint8_t)(len & 0xFF);
+    memcpy(out + 2, msg, len);
+    return len + 2;
+}
+
+/** Wait until the peer closes the connection (data that arrives is discarded). @return ms until EOF, -1 on timeout. */
+static inline long ed_wait_eof(int fd, int timeout_ms) {
+    long start = ed_now_ms();
+    uint8_t sink[4096];
+
+    for (;;) {
+        long left = timeout_ms - (ed_now_ms() - start);
+        struct pollfd pfd = {.fd = fd, .events = POLLIN};
+        if (left <= 0 || poll(&pfd, 1, (int)left) <= 0) {
+            return -1;
+        }
+        ssize_t n = read(fd, sink, sizeof(sink));
+        if (n == 0 || (n < 0 && errno != EINTR && errno != EAGAIN)) {
+            return ed_now_ms() - start;
+        }
+    }
 }
 
 #endif
